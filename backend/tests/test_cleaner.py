@@ -10,6 +10,7 @@ FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
 @pytest.mark.parametrize("path", FILES, ids = lambda p: p.stem)
 def test_full_filing(path): 
     raw = path.read_text(encoding="utf-8")
+    
     out = clean_markdown(raw)
     
     assert "<u>Table of Contents</u>" not in out
@@ -22,3 +23,10 @@ def test_full_filing(path):
     numbers = lambda s: set(re.findall(r"\d[\d,.]*\d", s))
     assert not numbers(fair) - numbers(out), "lost"
     assert not numbers(out) - numbers(fair), "gained (cells glued together)"
+    
+    mandatory_items = ["Item 7A", "Item 1", "Item 7", "Item 8", "Item 15"]
+    for item in mandatory_items: 
+        if re.search(rf"(?m)^#{1,6} {item}\b", raw): 
+            assert re.search(rf'(?m)^#{1,6} {item}\b', out), f"Invariant Violation: {item} was not found in the output"
+        else: 
+            print(f"Item not found in input")

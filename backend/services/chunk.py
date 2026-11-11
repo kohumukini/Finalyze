@@ -1,12 +1,9 @@
 import re
 
-from ..core.config import MAX_CHUNK_SIZE, OVERLAP_SIZE
+from ..core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE
 
 
-# Chunker
-# Args - Text
-# Return - List of text chunks with sentence-aware overlap
-
+#region Chunker Logic
 def _backtrack_to_word_boundary(text, start, min_start):
     while start > min_start and start < len(text) and not re.match(r"\s", text[start - 1]):
         start -= 1
@@ -20,11 +17,11 @@ def chunk_doc(text):
     sentence_pattern = r'[.!?]["\']?(?=\s|$)'
 
     while start < len(text):
-        if len(text) - start <= MAX_CHUNK_SIZE:
+        if len(text) - start <= PROSE_MAX_CHUNK_SIZE:
             chunks.append(text[start:].strip())
             break
 
-        end = start + MAX_CHUNK_SIZE
+        end = start + PROSE_MAX_CHUNK_SIZE
         chunk = text[start:end]
         sentence_ends = list(re.finditer(sentence_pattern, chunk))
 
@@ -45,7 +42,9 @@ def chunk_doc(text):
             start = end
 
     return chunks
+#endregion
 
+#region Clean Markdown Logic
 BLOCK_SPLIT = re.compile(r"\n\s*\n")
 APPLE_FOOTER = re.compile(r"Apple Inc\\?\. \| \d{4} Form 10\\?-K \| \d+")
 IMAGES = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
@@ -72,12 +71,17 @@ def drop_noise(blocks: list[str]) -> list[str]:
             continue
         if re.fullmatch(r"\d{1,3}$", text) and TOC.fullmatch(nxt) and previous.endswith("."): 
             continue
-        
+        if block.startswith("\\#"): 
+            block = block.replace("\\# ", "")
         valid_blocks.append(block)
     return valid_blocks
 
 def _is_open(text: str) -> bool: 
     return text.endswith((" ", "“")) 
+
+def _starts_continuation(text: str) -> bool: 
+    text = text.replace("\\", "")
+    return bool(CONTINUE.match(text))
 
 def fix_lists(blocks: list[str]) -> list[str]:
     valid_blocks = []
@@ -146,7 +150,7 @@ def demote_headers(blocks: list[str]) -> list[str]:
         previous = blocks[i - 1] if i else ""
         nxt = blocks[i + 1] if i + 1 < len(blocks) else ""
         
-        if REAL_HEADER.match(text) and not _is_open(previous) and not CONTINUE.match(nxt): 
+        if REAL_HEADER.match(text) and not _is_open(previous) and not _starts_continuation(nxt): 
             kept.append(block)
         elif _is_open(previous): 
             kept.append(f"**{text}**" + (" " if nxt[:1].isalnum() else ""))
@@ -160,8 +164,8 @@ def join_blocks(blocks: list[str]) -> list[str]:
         previous = out[-1] if out else ""
         is_plain = previous and not previous.startswith(("#", "|"))
         is_item = block.lstrip().startswith("- ")
-        if is_plain and not is_item and (_is_open(previous) or _is_open(block) or CONTINUE.match(block)): 
-            glue = "" if previous.endswith((" ", "“")) or CONTINUE.match(block) else " "
+        if is_plain and not is_item and (_is_open(previous) or _is_open(block) or _starts_continuation(block)): 
+            glue = "" if previous.endswith((" ", "“")) or _starts_continuation(block) else " "
             out[-1] = previous + glue + block
         else: 
             out.append(block)
@@ -177,3 +181,5 @@ def clean_markdown(text: str) -> str:
     text = ESCAPED.sub(r"\1", text).replace("\xa0", " ")
     text = re.sub(r"(?<=\w) ' (?=s\b)", "'", text)
     return re.sub(r"(?<=[^\s|]) {2,}", " ", text).strip()
+#endregion
+

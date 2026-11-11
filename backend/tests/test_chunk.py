@@ -1,19 +1,26 @@
 import pytest
 
-from backend.services.chunk import clean_markdown
+from pathlib import Path
 
-def test_footer_line_removal_apple(): 
-    result = clean_markdown("Apple Inc\. | 2024 Form 10\-K | 55")
-    assert result == ""
+from backend.services.chunk import clean_markdown, chunk_doc
+from backend.core.config import PROSE_MAX_CHUNK_SIZE
+
+FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
+
+@pytest.mark.skipif(not FILES, reason = "run seed.py first")
+@pytest.mark.parametrize("path", FILES, ids = lambda p: p.stem)
+def test_chunker(path): 
+    raw = path.read_text(encoding = "utf-8")
+    cleaned = clean_markdown(raw)
+    output = chunk_doc(cleaned)
     
-def test_double_space_collapse(): 
-    result = clean_markdown("Some content  between other content")
-    assert result == "Some content between other content"
+    average_length = sum(len(text) for text in output) / len(output)
+    longest_chunk = max(output, key=len)
+    smallest_chunk = min(output, key=len)
     
-def test_unescaped_punctuation(): 
-    result = clean_markdown(r"Someone \. something \. somewhere\-")
-    assert result == "Someone . something . somewhere-"
+    print(average_length)
+    print(len(longest_chunk))
+    print(len(smallest_chunk))
     
-def test_image_drop(): 
-    result = clean_markdown("![aapl-20210925_g1.jpg](https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/aapl-20210925_g1.jpg)")
-    assert result == ""
+    assert len(longest_chunk) <= PROSE_MAX_CHUNK_SIZE, longest_chunk
+    assert len(smallest_chunk) >= 50, smallest_chunk
