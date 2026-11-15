@@ -29,4 +29,3 @@ def test_embeds():
     pairwise_distance = pdist(embeddings, metric="cosine")
     print(squareform(pairwise_distance))
 
-test_embeds()

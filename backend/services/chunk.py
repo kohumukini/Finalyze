@@ -182,4 +182,3 @@ def clean_markdown(text: str) -> str:
     text = re.sub(r"(?<=\w) ' (?=s\b)", "'", text)
     return re.sub(r"(?<=[^\s|]) {2,}", " ", text).strip()
 #endregion
-

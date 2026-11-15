@@ -24,3 +24,4 @@ def test_chunker(path):
     
     assert len(longest_chunk) <= PROSE_MAX_CHUNK_SIZE, longest_chunk
     assert len(smallest_chunk) >= 50, smallest_chunk
+    
