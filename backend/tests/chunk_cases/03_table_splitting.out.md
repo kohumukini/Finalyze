@@ -17,9 +17,11 @@
 
 === CHUNK BREAK ===
 
-**CONSOLIDATED STATEMENTS OF CASH FLOWS** (Continued - Part 2)
+**CONSOLIDATED STATEMENTS OF CASH FLOWS**
 
 **(amounts in millions)**
+
+(Continued - Part 2)
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -35,9 +37,11 @@
 
 === CHUNK BREAK ===
 
-**CONSOLIDATED STATEMENTS OF CASH FLOWS** (Continued - Part 3)
+**CONSOLIDATED STATEMENTS OF CASH FLOWS**
 
 **(amounts in millions)**
+
+(Continued - Part 3)
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -53,9 +57,11 @@
 
 === CHUNK BREAK ===
 
-**CONSOLIDATED STATEMENTS OF CASH FLOWS** (Continued - Part 4)
+**CONSOLIDATED STATEMENTS OF CASH FLOWS**
 
 **(amounts in millions)**
+
+(Continued - Part 4)
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |

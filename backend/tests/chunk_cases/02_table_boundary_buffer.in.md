@@ -48,9 +48,3 @@ Because of its inherent limitations, internal control over financial reporting m
 | Diluted | 444,427 |  | 444,803 |  | 444,759 |  |
 
 The accompanying notes are an integral part of these consolidated financial statements\.
-
-37
-
-<u>Table of Contents</u>
-
-**COSTCO WHOLESALE CORPORATION**

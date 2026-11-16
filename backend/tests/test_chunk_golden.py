@@ -16,7 +16,6 @@ def test_markdown_golden_master(input_path: Path):
     output_path = input_path.with_name(input_path.name.replace(".in.md", ".out.md"))
 
     cleaned = clean_markdown(input_path.read_text(encoding="utf-8"))
-    print(cleaned)
     actual = chunk_doc(cleaned)
     expected = output_path.read_text(encoding="utf-8").split("\n\n=== CHUNK BREAK ===\n\n")
 

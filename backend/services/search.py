@@ -1,7 +1,7 @@
 from ..core.database import Chunks
 from ..core.logger import get_logger
 from ..core.schema import Source
-from ..core.config import MAX_DISTANCE
+from ..core.config import MAX_DISTANCE, OVERALL_TOP_K
 from .embed import embed_chunks
 
 from sqlalchemy import select
@@ -37,7 +37,7 @@ def retrieve_sources(prompts: list[str], db: Session, top_k: int = 4) -> list[So
     logger.info(f"[Text Retrieval] Retrieved {len(sorted_chunks)} chunks")
     
     # With the use of model_config, pydantic will coherce the data to fit the model
-    return [Source.model_validate(c) for c in sorted_chunks[:8]]
+    return [Source.model_validate(c) for c in sorted_chunks[:OVERALL_TOP_K]]
 
 # Grab the document names stored within the database
 # Helps contextualize the llm gatekeeper in it's decision
