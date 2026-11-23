@@ -21,7 +21,7 @@
 
 **(amounts in millions)**
 
-(Continued - Part 2)
+*(Continued - Part 2)*
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -41,7 +41,7 @@
 
 **(amounts in millions)**
 
-(Continued - Part 3)
+*(Continued - Part 3)*
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -61,7 +61,7 @@
 
 **(amounts in millions)**
 
-(Continued - Part 4)
+*(Continued - Part 4)*
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -9,6 +9,8 @@ def _backtrack_to_word_boundary(text, start, min_start):
         start -= 1
     return start
 
+SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
+REAL_HEADER = re.compile(r"(PART [IXV]+|Item \d+[A-C]?)\b")
 
 def chunk_doc(text):
     chunks = []
@@ -40,7 +42,119 @@ def chunk_doc(text):
         else:
             chunks.append(text[start:end].strip())
             start = end
+    return chunks
 
+def _build_table_prefix(
+    header_rows: str, 
+    intro_text: str, 
+    part_num: int = 1
+): 
+    parts = []
+    if intro_text: 
+        parts.append(intro_text)
+    if part_num > 1: 
+        parts.append(f"*(Continued - Part {part_num})*")
+    parts.append(header_rows)
+    return "\n\n".join(parts)
+
+def _format_table_slice(
+    prefix: str, 
+    breadcrumb: str, 
+    rows: list[str], 
+):    
+    table_body = f"{prefix}\n" + "\n".join(rows) if rows else prefix
+    return f"{breadcrumb}\n\n{table_body}" if breadcrumb else table_body
+
+def split_tables(
+    text: str, 
+    breadcrumb: str,
+    target_chars: int,
+    max_chars: int,
+    intro_txt: str = ""
+) -> list[str]: 
+    lines = [stripped for line in text.splitlines() if (stripped := line.strip())]
+    if not lines: 
+        return []
+    
+    table_chunks = []
+    current_lines = []
+    
+    header_lines = "\n".join(lines[:2])
+    body_lines = lines[2:]
+    
+    current_prefix = _build_table_prefix(header_lines, intro_txt, part_num=1)
+    current_len = len(current_prefix)
+    
+    for idx, line in enumerate(body_lines): 
+        row_cost = len(line) + 1
+        if current_len + row_cost <= target_chars: 
+            current_lines.append(line)
+            current_len += row_cost
+        else: 
+            remaining_chars = sum(len(r) + 1 for r in body_lines[idx:])
+            
+            if current_len + remaining_chars <= max_chars: 
+                current_lines.extend(body_lines[idx:])
+                break
+            
+            table_chunks.append(
+                _format_table_slice(
+                    current_prefix, 
+                    breadcrumb, 
+                    current_lines
+                )
+            )
+            current_prefix = _build_table_prefix(header_lines, intro_txt, len(table_chunks) + 1)
+            current_lines = [line]
+            current_len = len(current_prefix)
+            
+    if current_lines: 
+        current_prefix = _build_table_prefix(header_lines, intro_txt, len(table_chunks) + 1)
+        table_chunks.append(
+            _format_table_slice(current_prefix, breadcrumb, current_lines)
+        )
+        
+    return table_chunks
+
+def chunk_section(text: str) -> list[str]: 
+    blocks = text.split("\n\n")
+    out = []
+    
+    buffer = ""
+    current_part = ""
+    current_item = ""
+    
+    is_first = True
+    
+    i = 0
+    
+    while i < len(blocks): 
+        block = blocks[i].strip()
+        if not block:   
+            i += 1
+            continue
+        
+        match = re.match(REAL_HEADER, block)
+        if match: 
+            if "reserved" in block.lower(): 
+                buffer += f"\n\n{block}"
+                i += 1
+                continue
+            
+            if "PART" in block: 
+                current_part = match.group(0)
+            else: 
+                current_item = match.group(0)
+            
+
+
+def chunk_document(text: str) -> list[str]: 
+    chunks = []
+    sections = re.split(SECTION_PART, text)[1:4]
+    for section in sections: 
+        section_chunks = chunk_section(section)
+        chunks.extend(section_chunks)
+        
     return chunks
 #endregion
 
@@ -50,7 +164,6 @@ APPLE_FOOTER = re.compile(r"Apple Inc\\?\. \| \d{4} Form 10\\?-K \| \d+")
 IMAGES = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")
 TOC = re.compile(r"<u>Table +of +Contents</u>")
 HEADER = re.compile(r"#{1,6}[ \t]+(.*)")
-REAL_HEADER = re.compile(r"(PART [IXV]+|Item \d+[A-C]?)\b")
 CONTINUE = re.compile(r"[ a-z,.;:)\]®™”’\\]") # To denote that the sentence hasn't ended
 ESCAPED = re.compile(r"\\([^\w\s])") # For the escaped characters 
 BULLET = re.compile(r"(\*\*)?\s*([■•])\s*(?(1)\*\*)\s*") # glyph; closing ** only if it was opened
@@ -151,7 +264,7 @@ def demote_headers(blocks: list[str]) -> list[str]:
         nxt = blocks[i + 1] if i + 1 < len(blocks) else ""
         
         if REAL_HEADER.match(text) and not _is_open(previous) and not _starts_continuation(nxt): 
-            kept.append(block)
+            kept.append(f"# {text}" if text.startswith("PART") else block)
         elif _is_open(previous): 
             kept.append(f"**{text}**" + (" " if nxt[:1].isalnum() else ""))
         else: 

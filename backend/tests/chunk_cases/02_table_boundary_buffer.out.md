@@ -50,7 +50,7 @@ October 6, 2026
 
 **(amounts in millions, except per share data)**
 
-(Continued - Part 2)
+*(Continued - Part 2)*
 
 |  | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 30, 2026 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended August 31, 2025 | 52 Weeks Ended September 1, 2024 | 52 Weeks Ended September 1, 2024 |
 | --- | --- | --- | --- | --- | --- | --- |

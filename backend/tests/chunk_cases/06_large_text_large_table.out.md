@@ -57,7 +57,7 @@ The following graph provides information concerning average sales per warehouse 
 
 The following graph provides information concerning average sales per warehouse over a 10-year period.
 
-(Continued - Part 2)
+*(Continued - Part 2)*
 
 | Average Sales Per Warehouse* |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ The following graph provides information concerning average sales per warehouse 
 
 The following graph provides information concerning average sales per warehouse over a 10-year period.
 
-(Continued - Part 3)
+*(Continued - Part 3)*
 
 | Average Sales Per Warehouse* |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
