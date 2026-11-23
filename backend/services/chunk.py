@@ -65,88 +65,55 @@ def _format_table_slice(
     table_body = f"{prefix}\n" + "\n".join(rows) if rows else prefix
     return f"{breadcrumb}\n\n{table_body}" if breadcrumb else table_body
 
-def split_tables(
-    text: str, 
-    breadcrumb: str,
-    target_chars: int,
-    max_chars: int,
-    intro_txt: str = ""
-) -> list[str]: 
-    lines = [stripped for line in text.splitlines() if (stripped := line.strip())]
-    if not lines: 
+def split_tables(text, breadcrumb, target_chars, max_chars, intro_txt=""):
+    lines = [s for line in text.splitlines() if (s := line.strip())]
+    
+    if not lines:
         return []
     
-    table_chunks = []
-    current_lines = []
+    header, rows = "\n".join(lines[:2]), lines[2:]
+    chunks, cur = [], []
+    prefix = _build_table_prefix(header, intro_txt, 1)
+    cur_len = len(prefix)
+    remaining = sum(len(r) + 1 for r in rows) 
     
-    header_lines = "\n".join(lines[:2])
-    body_lines = lines[2:]
-    
-    current_prefix = _build_table_prefix(header_lines, intro_txt, part_num=1)
-    current_len = len(current_prefix)
-    
-    for idx, line in enumerate(body_lines): 
-        row_cost = len(line) + 1
-        if current_len + row_cost <= target_chars: 
-            current_lines.append(line)
-            current_len += row_cost
-        else: 
-            remaining_chars = sum(len(r) + 1 for r in body_lines[idx:])
-            
-            if current_len + remaining_chars <= max_chars: 
-                current_lines.extend(body_lines[idx:])
-                break
-            
-            table_chunks.append(
-                _format_table_slice(
-                    current_prefix, 
-                    breadcrumb, 
-                    current_lines
-                )
-            )
-            current_prefix = _build_table_prefix(header_lines, intro_txt, len(table_chunks) + 1)
-            current_lines = [line]
-            current_len = len(current_prefix)
-            
-    if current_lines: 
-        current_prefix = _build_table_prefix(header_lines, intro_txt, len(table_chunks) + 1)
-        table_chunks.append(
-            _format_table_slice(current_prefix, breadcrumb, current_lines)
-        )
+    for row in rows:
+        cost = len(row) + 1
         
-    return table_chunks
+        if cur and cur_len + cost > target_chars and cur_len + remaining > max_chars:
+            chunks.append(_format_table_slice(prefix, breadcrumb, cur))
+            prefix = _build_table_prefix(header, intro_txt, len(chunks) + 1)
+            cur, cur_len = [], len(prefix)
+            
+        cur.append(row)
+        cur_len += cost
+        remaining -= cost
+        
+    if cur or not chunks:
+        chunks.append(_format_table_slice(prefix, breadcrumb, cur))
+        
+    return chunks
 
-def chunk_section(text: str) -> list[str]: 
+def chunk_section(text: str) -> list[str]:
+    chunks = []
     blocks = text.split("\n\n")
-    out = []
     
-    buffer = ""
-    current_part = ""
     current_item = ""
-    
-    is_first = True
+    current_part = ""
     
     i = 0
     
-    while i < len(blocks): 
+    while i < len(blocks):
         block = blocks[i].strip()
-        if not block:   
+        if not block: 
             i += 1
             continue
         
         match = re.match(REAL_HEADER, block)
         if match: 
-            if "reserved" in block.lower(): 
-                buffer += f"\n\n{block}"
-                i += 1
-                continue
             
-            if "PART" in block: 
-                current_part = match.group(0)
-            else: 
-                current_item = match.group(0)
-            
-
+    
+    return chunks
 
 def chunk_document(text: str) -> list[str]: 
     chunks = []

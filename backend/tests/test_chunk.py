@@ -1,8 +1,9 @@
+import re
 import pytest
 
 from pathlib import Path
 
-from backend.services.chunk import clean_markdown, chunk_doc, split_tables
+from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section
 from backend.core.config import PROSE_MAX_CHUNK_SIZE
 
 # FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
@@ -62,7 +63,7 @@ LARGE_TABLE = """
 
 #endregion
     
-def test_chunker(): 
+def test_table_splitter(): 
     result = split_tables(LARGE_TABLE, BREADCRUMB, TARGET_CHARS, MAX_CHARS, INTRO_TEXT)
     joined_output = "\n".join(result)
     original_lines = [stripped for line in LARGE_TABLE.splitlines() if (stripped := line.strip())]
@@ -74,3 +75,22 @@ def test_chunker():
     assert all(s.startswith(BREADCRUMB) for s in result)
     assert not missing, f"Lost lines during split: {missing}"
     assert all(len(s) <= MAX_CHARS for s in result)
+
+#region Testing Data - Section Chunker
+ALLOWED_PARTS = ("I", "II", "III")
+MAX_ITEM = 14
+
+def _build_tag_pattern(parts: tuple[str, ...], max_item: int) -> re.Pattern[str]: 
+    part_group = "|".join(re.escape(p) for p in parts)
+    item_nums = "|".join(str(n) for n in range(1, max_item + 1))
+    
+    return re.compile(rf"\A\[PART (?:{part_group}) \| Item (?:{item_nums})[A-Z]?\]")
+
+#endregion
+    
+def test_section_chunker(): 
+    pattern = _build_tag_pattern(ALLOWED_PARTS, MAX_ITEM)
+    result = chunk_section("")
+    
+    assert isinstance(result, list)
+    assert "[PART I | Item 1]" in result[0]
