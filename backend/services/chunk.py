@@ -151,17 +151,11 @@ def chunk_section(text: str) -> list[str]:
     breadcrumb = ""
     buffer = ""
     
-    i = 0
-    
     for block in blocks: 
         block = block.strip()
         
         if not block: 
             continue
-        
-        if len(block) > PROSE_MAX_CHUNK_SIZE: 
-            block_chunks, buffer = _split_text(breadcrumb, buffer, block)
-            chunks.extend(block_chunks)
         
         parts = PARTS_RE.findall(block)
         if parts: 
@@ -174,11 +168,20 @@ def chunk_section(text: str) -> list[str]:
         breadcrumb_parts = [p for p in (current_part, current_item) if p]
         breadcrumb = f"[{" | ".join(breadcrumb_parts)}]" if breadcrumb_parts else ""
         
-        if len(buffer) + len(block) + 2 > PROSE_MAX_CHUNK_SIZE: 
-            block_chunks, buffer = _split_text(breadcrumb, buffer, block)
-            chunks.extend(block_chunks)
+        if len(block) > PROSE_MAX_CHUNK_SIZE: 
+            chunks.append(_flush(buffer, breadcrumb))
+            split_block = _split_text(block, PROSE_MAX_CHUNK_SIZE - OVERLAP_SIZE, OVERLAP_SIZE)
+            for b in split_block: 
+                chunks.append(_flush(b, breadcrumb))
+                
+            buffer = ""
+            continue
         
-        buffer = f"{buffer}\n\n{block}" if buffer else block
+        if len(buffer) + len(block) > PROSE_MAX_CHUNK_SIZE: 
+            chunks.append(_flush(buffer, breadcrumb))
+            buffer = ""
+            
+        buffer = f"{buffer}\n\n{block}"
         
     if buffer: 
         chunks.append(_flush(buffer, breadcrumb))
