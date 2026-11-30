@@ -3,8 +3,8 @@ import pytest
 
 from pathlib import Path
 
-from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section
-from backend.core.config import PROSE_MAX_CHUNK_SIZE
+from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section, _split_text
+from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE
 
 # FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
 
@@ -80,17 +80,92 @@ def test_table_splitter():
 ALLOWED_PARTS = ("I", "II", "III")
 MAX_ITEM = 14
 
-def _build_tag_pattern(parts: tuple[str, ...], max_item: int) -> re.Pattern[str]: 
-    part_group = "|".join(re.escape(p) for p in parts)
-    item_nums = "|".join(str(n) for n in range(1, max_item + 1))
-    
-    return re.compile(rf"\A\[PART (?:{part_group}) \| Item (?:{item_nums})[A-Z]?\]")
+TEXT_WITH_HEADER = """
+# PART I
+
+### Item 1A—Risk Factors
+
+The risks described below could materially and adversely affect our business, financial condition and results of operations. We could also be affected by additional risks that apply to all companies operating in the U.S. and globally, as well as other risks that are not presently known to us or that we currently consider to be immaterial. These Risk Factors should be carefully reviewed in conjunction with Management's Discussion and Analysis of Financial Condition and Results of Operations in Item 7 and our consolidated financial statements and related notes in Item 8 of this Report.
+
+**Business and Operating Risks**
+
+**We are highly dependent on the financial performance of our U.S. and Canadian operations.**
+
+Our financial and operational performance is highly dependent on our U.S. and Canadian operations, which comprised 86% and 84% of net sales and operating income in 2025. Within the U.S., we are highly dependent on our California operations, which comprised 26% of U.S. net sales in 2025. Our California market, in general, has a larger percentage of higher volume warehouses as compared to our other domestic markets. Any substantial slowing or sustained decline in these operations could materially adversely affect our business and financial results. Declines in financial performance of our U.S. operations, particularly in California, and our Canadian operations could arise from, among other things: slow growth or declines in comparable warehouse sales (comparable sales); negative trends in operating expenses, including increased labor, healthcare and energy costs; failing to meet targets for warehouse openings; cannibalizing existing locations with new warehouses; shifts in sales mix toward lower gross margin products; changes or uncertainties in economic conditions in our markets, including higher levels of unemployment and depressed home values; and failing to consistently provide high quality and innovative new products.
+
+**We may be unsuccessful implementing our growth strategy, including expanding our business in existing markets and new markets, and integrating acquisitions, which could have an adverse impact on our business, financial condition and results of operations.**
+
+Our growth is dependent, in part, on our ability to acquire property and build or lease new warehouses and depots. We compete with other retailers and businesses for suitable locations. Local land use and other regulations restricting the construction and operation of our warehouses and depots, as well as local community actions opposed to the location of our warehouses or depots at specific sites and the adoption of local laws restricting our operations and environmental regulations, may impact our ability to find suitable locations and increase the cost of sites and of constructing, leasing and operating warehouses and depots. We also may have difficulty negotiating leases or purchase agreements on acceptable terms. With continued growth in global demand for electricity and water stress in certain regions, we may have difficulty securing long-term utility contracts for new buildings or incur additional costs due to onsite generation and storage requirements. In addition, certain jurisdictions have enacted or proposed laws and regulations that would prevent or restrict the operation or expansion plans of certain large retailers and warehouse clubs, including us. Failure to effectively manage these and other similar factors may affect our ability to timely build or lease and operate new warehouses and depots, which could have a material adverse effect on our future growth and profitability.
+
+We seek to expand in existing markets to attain a greater overall market share. A new warehouse may draw members away from our existing warehouses and adversely affect their comparable sales performance, member traffic, and profitability.
+
+We intend to continue to open warehouses in new markets. Associated risks include difficulties in attracting members due to a lack of familiarity with us, attracting members of other wholesale club operators, our lesser familiarity with local member preferences, and seasonal differences in the market. Entry into new markets may bring us into competition with new competitors or with existing competitors with a large, established market presence. We cannot ensure that new warehouses and new e-commerce sites will be profitable and future profitability could be delayed or otherwise materially adversely affected.
+
+We have made and may continue to make investments and acquisitions to improve the speed, accuracy and efficiency of our supply chains and delivery channels. The effectiveness of these investments can be less predictable than opening new locations and might not provide the anticipated benefits or desired rates of return.
+"""
+
+LARGE_TEXT_LARGE_PROSE = """
+# PART II
+
+### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
+
+(amounts in millions, except per share, share, percentages and warehouse count data)
+
+**Overview**
+
+Management's Discussion and Analysis of Financial Condition and Results of Operations (MD&A) is intended to promote understanding of the results of operations and financial condition. MD&A is provided as a supplement to, and should be read in conjunction with, our consolidated financial statements and the accompanying Notes to Financial Statements (Part II, Item 8 of this Form 10-K). This section generally discusses the results of operations for 2025 compared to 2024. For discussion related to the results of operations and changes in financial condition for 2024 compared to 2023 refer to Part II, Item 7, Management's Discussion and Analysis of Financial Condition and Results of Operations in our fiscal year 2024 Form 10-K, which was filed with the Securities and Exchange Commission (SEC) on October 9, 2024.
+
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
+
+Our philosophy is to provide our members with quality goods and services at competitive prices. We do not focus in the short-term on maximizing prices charged, but instead seek to maintain what we believe is a perception among our members of our “pricing authority” – consistently providing the most competitive values. Our net sales and gross margin are influenced in part by our merchandising and pricing strategies in response to cost increases. Those strategies can include, but are not limited to, working with our suppliers to share in absorbing cost increases, earlier-than-usual purchasing and in greater volumes, sourcing in the countries and regions where items are sold, as well as passing cost increases on to our members. Our investments in merchandise pricing may include reducing prices on merchandise to drive sales or meet competition and holding prices steady despite cost increases instead of passing the increases on to our members, negatively impacting gross margin and gross margin as a percentage of net sales (gross margin percentage) in the near term. Our e-commerce business, domestically and internationally, has a lower gross-margin percentage than our warehouse operations.
+
+Government actions in various countries relating to tariffs affect the costs of some of our merchandise. The degree of our exposure is dependent on (among other things) the type of goods, rates imposed, and timing of the tariffs. Higher tariffs are more likely to adversely impact rather than improve our results.
+
+We believe our gasoline business enhances traffic in our warehouses; it generally has a lower gross margin percentage and lower SG&A expense relative to our non-gasoline businesses. A higher penetration of gasoline sales will generally lower our gross margin percentage. Generally, rising gasoline prices benefit net sales growth which, given the higher sales base, negatively impacts our gross margin percentage but decreases our SG&A expenses as a percentage of net sales. A decline in gasoline prices has the inverse effect.
+
+We also achieve net sales growth by opening new warehouses. As our warehouse base grows and available and desirable sites become more difficult to secure, square footage growth becomes a comparatively less substantial component of growth. Negative aspects of such growth include lower initial operating profitability relative to existing warehouses and cannibalization of sales at existing warehouses when openings occur in existing markets. Our rate of square footage growth is generally higher in many of our foreign markets, due to the smaller base in those markets, and we expect that to continue.
+
+The membership format is integral to our business and profitability. This format is designed to reinforce member loyalty and provide continuing fee revenue. The extent to which we achieve growth in our membership base, increase the penetration of Executive memberships, and sustain high renewal rates materially influences our profitability. Our renewal rate, which excludes affiliates of Business members, is a trailing calculation that captures renewals during the period seven to eighteen months prior to the reporting date. Our paid-membership growth rate may be adversely impacted when warehouse openings occur in existing markets as compared to new markets. Our worldwide renewal rate is adversely impacted by membership growth in newer international markets and a higher penetration of memberships sold online, including through digital membership promotions, which renew at a slightly lower rate on average.
+
+Our financial performance depends heavily on controlling costs. While we believe that we have achieved successes in this area, some significant costs are partially outside our control, particularly health care and utility expenses. With respect to the compensation of our employees, our philosophy is not to seek to minimize their wages and benefits. Rather, we believe that achieving our longer-term objectives of reducing employee turnover, increasing productivity and enhancing employee satisfaction requires maintaining compensation levels that are better than the industry average for much of our workforce. This may cause us, for example, to absorb costs that other employers might seek to pass through to their workforces. Because our business operates on very low margins, modest changes in various items in the consolidated statements of income, particularly merchandise costs and SG&A expenses, can have substantial impacts on net income.
+"""
+
+BREADCRUMB = "[PART II | Item 7]"
 
 #endregion
     
-def test_section_chunker(): 
-    pattern = _build_tag_pattern(ALLOWED_PARTS, MAX_ITEM)
-    result = chunk_section("")
+# def test_section_chunker(): 
+#     result = chunk_section(TEXT_WITH_HEADER)
+#     large_text_result = chunk_section(LARGE_TEXT_LARGE_PROSE)
     
-    assert isinstance(result, list)
-    assert "[PART I | Item 1]" in result[0]
+#     print([len(c) for c in result])
+    
+#     assert isinstance(result, list)
+#     assert "[PART I | Item 1A]" in result[0]
+#     assert all("[PART I | Item 1A]" in c for c in result)
+#     assert all("[PART II | Item 7]" in c for c in large_text_result)
+#     assert len("\n\n".join(large_text_result)) > len(LARGE_TEXT_LARGE_PROSE)
+#     assert all(len(c) < PROSE_MAX_CHUNK_SIZE for c in large_text_result)
+    
+def test_text_splitter(): 
+    result = _split_text(LARGE_TEXT_LARGE_PROSE, MAX_CHARS, OVERLAP_SIZE, BREADCRUMB)
+    
+    bad_items = [c for c in result if not c.startswith(BREADCRUMB)]
+    no_breadcrumb = [c.removeprefix(BREADCRUMB).strip() for c in result]
+    missing_content = [c for c in no_breadcrumb if not c in LARGE_TEXT_LARGE_PROSE and no_breadcrumb]
+    
+    for c in no_breadcrumb: 
+        print("=== CHUNK SPLIT ===")
+        print(len(c))
+        print("First 100 chars:", c[:100])
+        print("Last 100 chars:", c[-100:])
+        print()
+    
+    assert all(len(c) <= PROSE_MAX_CHUNK_SIZE for c in result)
+    assert not bad_items, f"Found ({len(bad_items)}) mismatched items. Examples: {[c for c in bad_items]}"
+    assert not missing_content, f"Found ({len(missing_content)}). Examples: {[c for c in missing_content]}"
+    assert all(
+        any(curr.startswith(prev[i:]) for i in range(len(prev)))
+        for prev, curr in zip(no_breadcrumb, no_breadcrumb[1:])
+    ), "No overlap between consecutive chunks"
+    

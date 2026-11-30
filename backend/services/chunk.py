@@ -1,5 +1,6 @@
 import re
 
+from math import ceil
 from ..core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE
 
 
@@ -10,7 +11,8 @@ def _backtrack_to_word_boundary(text, start, min_start):
     return start
 
 SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
-REAL_HEADER = re.compile(r"(PART [IXV]+|Item \d+[A-C]?)\b")
+PARTS_RE = re.compile(r"^#{1,3} (PART\s+[IVX]+)\b")
+ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
 
 def chunk_doc(text):
     chunks = []
@@ -94,24 +96,91 @@ def split_tables(text, breadcrumb, target_chars, max_chars, intro_txt=""):
         
     return chunks
 
+def _flush(text: str, breadcrumb: str | None = None) -> str: 
+    prefix = f"{breadcrumb}\n\n" if breadcrumb else ""
+    return f"{prefix}{text}"
+
+def _split_text(text: str, budget: int, overlap: int, breadcrumb: str) -> list[str]: 
+    """Splits input text into chunks of size (budget)
+
+    Args:
+        text (str): Input text to be chunked
+        budget (int): Max character budget for each chunk
+        overlap (int): Max character budget for text overlap between chunks
+        breadcrumb (str): Hierarchical section path prepended to the chunk, preserving doc context
+
+    Returns:
+        list[str]: List of formatted chunks derived from text
+    """
+
+    if not text.strip(): 
+        return []
+    
+    prefix = f"{breadcrumb}\n\n" if breadcrumb.strip() else ""
+    
+    if len(text) <= budget: 
+        return [f"{prefix}{text}"]
+    
+    out, start = [], 0
+    
+    step = budget - overlap
+    parts = ceil((len(text) - overlap) / step)
+    part_size = ceil((len(text) + (parts - 1) * overlap) / parts)
+    
+    while len(text) - start > budget:
+        stop = text.rfind(" ", start, start + part_size + 1)
+        if stop == -1  : 
+            stop = start + part_size
+        part = text[start:stop].strip()
+
+        start = text.find(" ", stop - overlap)
+        out.append(f"{prefix}{part}")
+    
+    out.append(f"{prefix}{text[start:].strip()}")
+        
+    return out
+
 def chunk_section(text: str) -> list[str]:
+    
     chunks = []
     blocks = text.split("\n\n")
     
     current_item = ""
     current_part = ""
+    breadcrumb = ""
+    buffer = ""
     
     i = 0
     
-    while i < len(blocks):
-        block = blocks[i].strip()
+    for block in blocks: 
+        block = block.strip()
+        
         if not block: 
-            i += 1
             continue
         
-        match = re.match(REAL_HEADER, block)
-        if match: 
+        if len(block) > PROSE_MAX_CHUNK_SIZE: 
+            block_chunks, buffer = _split_text(breadcrumb, buffer, block)
+            chunks.extend(block_chunks)
+        
+        parts = PARTS_RE.findall(block)
+        if parts: 
+            current_part = parts[-1]
+            current_item = None
+        items = ITEMS_RE.findall(block)
+        if items: 
+            current_item = items[-1]
             
+        breadcrumb_parts = [p for p in (current_part, current_item) if p]
+        breadcrumb = f"[{" | ".join(breadcrumb_parts)}]" if breadcrumb_parts else ""
+        
+        if len(buffer) + len(block) + 2 > PROSE_MAX_CHUNK_SIZE: 
+            block_chunks, buffer = _split_text(breadcrumb, buffer, block)
+            chunks.extend(block_chunks)
+        
+        buffer = f"{buffer}\n\n{block}" if buffer else block
+        
+    if buffer: 
+        chunks.append(_flush(buffer, breadcrumb))
     
     return chunks
 
@@ -126,6 +195,7 @@ def chunk_document(text: str) -> list[str]:
 #endregion
 
 #region Clean Markdown Logic
+REAL_HEADER = re.compile(r"(PART [IXV]+|Item \d+[A-C]?)\b")
 BLOCK_SPLIT = re.compile(r"\n\s*\n")
 APPLE_FOOTER = re.compile(r"Apple Inc\\?\. \| \d{4} Form 10\\?-K \| \d+")
 IMAGES = re.compile(r"!\[([^\]]*)\]\(([^)]+)\)")

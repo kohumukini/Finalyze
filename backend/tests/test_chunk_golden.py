@@ -17,6 +17,7 @@ def test_markdown_golden_master(input_path: Path):
 
     cleaned = clean_markdown(input_path.read_text(encoding="utf-8"))
     actual = chunk_doc(cleaned)
+    print(cleaned)
     expected = output_path.read_text(encoding="utf-8").split("\n\n=== CHUNK BREAK ===\n\n")
 
     assert actual == expected
