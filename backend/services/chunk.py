@@ -100,45 +100,46 @@ def _flush(text: str, breadcrumb: str | None = None) -> str:
     prefix = f"{breadcrumb}\n\n" if breadcrumb else ""
     return f"{prefix}{text}"
 
-def _split_text(text: str, budget: int, overlap: int, breadcrumb: str) -> list[str]: 
-    """Splits input text into chunks of size (budget)
+def _snap(text: str, position: int, floor: int) -> int:
+    """Move a position back to the nearest word boundary.
 
     Args:
-        text (str): Input text to be chunked
-        budget (int): Max character budget for each chunk
-        overlap (int): Max character budget for text overlap between chunks
-        breadcrumb (str): Hierarchical section path prepended to the chunk, preserving doc context
+        text (str): Text being split.
+        position (int): Index to start searching back from.
+        floor (int): Index the search stops at.
 
     Returns:
-        list[str]: List of formatted chunks derived from text
+        int: Boundary index above floor, or position unchanged if there is none.
     """
+    boundary = _backtrack_to_word_boundary(text, position, floor)
+    return boundary if boundary > floor else position
 
-    if not text.strip(): 
-        return []
-    
-    prefix = f"{breadcrumb}\n\n" if breadcrumb.strip() else ""
-    
-    if len(text) <= budget: 
-        return [f"{prefix}{text}"]
-    
-    out, start = [], 0
-    
-    step = budget - overlap
-    parts = ceil((len(text) - overlap) / step)
-    part_size = ceil((len(text) + (parts - 1) * overlap) / parts)
-    
-    while len(text) - start > budget:
-        stop = text.rfind(" ", start, start + part_size + 1)
-        if stop == -1  : 
-            stop = start + part_size
-        part = text[start:stop].strip()
+def _split_text(text: str, budget: int, overlap: int) -> list[str]:
+    """Split oversized prose into similar-sized, overlapping pieces.
 
-        start = text.find(" ", stop - overlap)
-        out.append(f"{prefix}{part}")
-    
-    out.append(f"{prefix}{text[start:].strip()}")
-        
-    return out
+    Cuts fall between words, unless a word is too long to allow it.
+
+    Args:
+        text (str): Prose to split. Callers only pass text longer than budget.
+        budget (int): Maximum characters per piece, excluding the breadcrumb.
+        overlap (int): Target number of characters shared by neighboring
+            pieces. Must be much smaller than budget.
+
+    Returns:
+        list[str]: Pieces in document order, without breadcrumbs.
+    """
+    pieces, start = [], 0
+
+    while (remaining := len(text) - start) > budget:
+        parts = ceil((remaining - overlap) / (budget - overlap))
+        size = ceil((remaining + (parts - 1) * overlap) / parts)
+
+        stop = _snap(text, start + size, start + overlap)
+        pieces.append(text[start:stop].strip())
+        start = _snap(text, stop - overlap, max(start, stop - 2 * overlap))
+
+    pieces.append(text[start:].strip())
+    return pieces
 
 def chunk_section(text: str) -> list[str]:
     

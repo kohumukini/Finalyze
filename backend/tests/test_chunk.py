@@ -148,24 +148,34 @@ BREADCRUMB = "[PART II | Item 7]"
 #     assert all(len(c) < PROSE_MAX_CHUNK_SIZE for c in large_text_result)
     
 def test_text_splitter(): 
-    result = _split_text(LARGE_TEXT_LARGE_PROSE, MAX_CHARS, OVERLAP_SIZE, BREADCRUMB)
+    result = _split_text(LARGE_TEXT_LARGE_PROSE, MAX_CHARS, OVERLAP_SIZE)
     
-    bad_items = [c for c in result if not c.startswith(BREADCRUMB)]
-    no_breadcrumb = [c.removeprefix(BREADCRUMB).strip() for c in result]
-    missing_content = [c for c in no_breadcrumb if not c in LARGE_TEXT_LARGE_PROSE and no_breadcrumb]
+    bad_items = [c for c in result if BREADCRUMB in c]
+    missing_content = [c for c in result if c not in LARGE_TEXT_LARGE_PROSE]
     
-    for c in no_breadcrumb: 
+    for c in result: 
         print("=== CHUNK SPLIT ===")
         print(len(c))
         print("First 100 chars:", c[:100])
         print("Last 100 chars:", c[-100:])
         print()
     
-    assert all(len(c) <= PROSE_MAX_CHUNK_SIZE for c in result)
-    assert not bad_items, f"Found ({len(bad_items)}) mismatched items. Examples: {[c for c in bad_items]}"
+    assert all(len(c) <= MAX_CHARS for c in result)
+    assert not bad_items, f"Found ({len(bad_items)}) pieces with a breadcrumb. Examples: {[c for c in bad_items]}"
     assert not missing_content, f"Found ({len(missing_content)}). Examples: {[c for c in missing_content]}"
     assert all(
         any(curr.startswith(prev[i:]) for i in range(len(prev)))
-        for prev, curr in zip(no_breadcrumb, no_breadcrumb[1:])
+        for prev, curr in zip(result, result[1:])
     ), "No overlap between consecutive chunks"
-    
+
+@pytest.mark.parametrize("text", [
+    "word\n" * 200,
+    "x" * 500,
+    "hi " + "x" * 500,
+    "a" * 150 + " " + "b" * 300,
+])
+def test_text_splitter_always_finishes(text):
+    result = _split_text(text, 200, 20)
+
+    assert len(result) > 1
+    assert all(0 < len(c) <= 200 for c in result)
