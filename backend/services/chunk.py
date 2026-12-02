@@ -142,6 +142,14 @@ def _split_text(text: str, budget: int, overlap: int) -> list[str]:
     return pieces
 
 def chunk_section(text: str) -> list[str]:
+    """Split large text sections into pieces
+
+    Args:
+        text (str): Prose to split. Called for large sections of text
+
+    Returns:
+        list[str]: Document chunks in document order
+    """
     
     chunks = []
     blocks = text.split("\n\n")
@@ -168,20 +176,22 @@ def chunk_section(text: str) -> list[str]:
         breadcrumb_parts = [p for p in (current_part, current_item) if p]
         breadcrumb = f"[{" | ".join(breadcrumb_parts)}]" if breadcrumb_parts else ""
         
-        if len(block) > PROSE_MAX_CHUNK_SIZE: 
-            chunks.append(_flush(buffer, breadcrumb))
-            split_block = _split_text(block, PROSE_MAX_CHUNK_SIZE - OVERLAP_SIZE, OVERLAP_SIZE)
+        budget = PROSE_MAX_CHUNK_SIZE - len(breadcrumb) - 2
+        
+        if len(block) > budget: 
+            if buffer:
+                chunks.append(_flush(buffer, breadcrumb))
+            split_block = _split_text(block, budget, OVERLAP_SIZE)
             for b in split_block: 
                 chunks.append(_flush(b, breadcrumb))
-                
             buffer = ""
             continue
         
-        if len(buffer) + len(block) > PROSE_MAX_CHUNK_SIZE: 
+        if buffer and len(buffer) + len(block) + 2 > budget: 
             chunks.append(_flush(buffer, breadcrumb))
             buffer = ""
             
-        buffer = f"{buffer}\n\n{block}"
+        buffer = f"{buffer}\n\n{block}" if buffer else block
         
     if buffer: 
         chunks.append(_flush(buffer, breadcrumb))

@@ -2,9 +2,14 @@ import re
 import pytest
 
 from pathlib import Path
+from itertools import chain
 
 from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section, _split_text
-from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE
+from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, PROSE_MIN_SIZE
+
+def filler(n): 
+    words = " ".join(f"w{i:04d}" for i in range(n // 6 + 1))
+    return words[:n].rstrip()
 
 # FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
 
@@ -216,28 +221,115 @@ Changes in foreign currencies relative to the U.S. dollar negatively impacted ne
 Membership fee revenue increased 10% in 2025, driven by new member sign-ups and membership fee increases. At the end of 2025, our member renewal rates were 92.3% in the U.S. and Canada and 89.8% worldwide. Renewal rates were negatively impacted by a higher number of memberships sold online,including through digital promotions, entering the renewal rate calculation. These members renew at a slightly lower rate on average.
 """
 
+MULTIPLE_OVERSIZED_TEXT = """
+# PART II
+
+### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
+
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
+
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in 
+
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
+
+"""
+
 BREADCRUMB = "[PART II | Item 7]"
+
+HEADER = """
+# PART II
+
+### Item 7
+"""
 
 #endregion
 
 def test_chunk_section(): 
     result = chunk_section(LARGE_TEXT_LARGE_PROSE_LARGE_TABLE)
-    
-    for c in result: 
-        print("=== CHUNK DIVIDER ===")
-        print(len(c))
-        print()
+    small_result = chunk_section(TEXT_WITH_HEADER)
+    concurrent_oversized_result = chunk_section(MULTIPLE_OVERSIZED_TEXT)
         
     breadcrumb_counts = [c.count(BREADCRUMB) for c in result]
     
-    print(breadcrumb_counts)
-    
     assert isinstance(result, list)
     assert len(result) > 1
-    assert all(len(c) < PROSE_MAX_CHUNK_SIZE for c in result)
-    assert all(c == 1 for c in breadcrumb_counts)
+    assert all(
+        c == 1 
+        for c in breadcrumb_counts
+    )
+    #NOTE - Change later. Set to [1:] due to a later fix for header -> _split_text
+    assert all(
+        (len(c) <= PROSE_MAX_CHUNK_SIZE)
+        for c in chain(concurrent_oversized_result, small_result, result)
+    )
+    assert all(
+        c.count(BREADCRUMB) == 1
+        for c in chain(concurrent_oversized_result, result)
+    )
+    assert all(
+        c.strip() != BREADCRUMB
+        for c in chain(concurrent_oversized_result, small_result, result)
+    )
     
-def test_text_splitter(): 
+def test_chunk_section_border(): 
+    temp = filler(1990)
+    filler_text = f"{HEADER.strip()}\n\n{temp}"
+    result = chunk_section(filler_text)
+
+    original = set(filler_text.split())
+    chunk_words = set(word for chunk in result for word in chunk.split())
+    missing = original - chunk_words
+    
+    assert not missing, f"Missing words: {missing}"
+    assert all(
+        c.count(BREADCRUMB) == 1
+        for c in result
+    )
+    assert all(
+        len(c) <= PROSE_MAX_CHUNK_SIZE 
+        for c in result
+    )
+
+#region Empty Flush
+test_input = (
+    "# PART II\n\n"
+    "### Item 7\n\n"
+    f"{filler(2500)}\n\n"   
+    f"{filler(1975)}"
+)
+#endregion     
+    
+def test_chunk_section_empty_flush(): 
+    result = chunk_section(test_input)
+
+    for c in result: 
+        print("=== Chunk Split ===")
+        print(len(c))
+        print(c)
+        print()
+
+    assert all(
+        c.count(BREADCRUMB) == 1
+        for c in result
+    )
+    assert all(
+        len(c) <= PROSE_MAX_CHUNK_SIZE 
+        for c in result
+    )
+    assert all(
+        c.strip() != BREADCRUMB
+        for c in result
+    )
+    
+def test_chunk_section_no_breadcrumb_only_chunk():
+    budget = PROSE_MAX_CHUNK_SIZE - len(BREADCRUMB) - 2
+    # oversized block empties the buffer, then a block that fits exactly
+    text = f"{HEADER.strip()}\n\n{filler(3000)}\n\n{filler(budget)}"
+    result = chunk_section(text)
+
+    assert all(c.strip() != BREADCRUMB for c in result), [len(c) for c in result]
+
+def test_text_splitter():
     result = _split_text(LARGE_TEXT_LARGE_PROSE, MAX_CHARS, OVERLAP_SIZE)
     
     bad_items = [c for c in result if BREADCRUMB in c]
