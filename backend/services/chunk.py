@@ -1,51 +1,12 @@
 import re
 
 from math import ceil
-from ..core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE
+from ..core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, TABLE_MAX_CHUNK_SIZE
 
 
 #region Chunker Logic
-def _backtrack_to_word_boundary(text, start, min_start):
-    while start > min_start and start < len(text) and not re.match(r"\s", text[start - 1]):
-        start -= 1
-    return start
 
-SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
-PARTS_RE = re.compile(r"^#{1,3} (PART\s+[IVX]+)\b")
-ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
-
-def chunk_doc(text):
-    chunks = []
-    start = 0
-
-    sentence_pattern = r'[.!?]["\']?(?=\s|$)'
-
-    while start < len(text):
-        if len(text) - start <= PROSE_MAX_CHUNK_SIZE:
-            chunks.append(text[start:].strip())
-            break
-
-        end = start + PROSE_MAX_CHUNK_SIZE
-        chunk = text[start:end]
-        sentence_ends = list(re.finditer(sentence_pattern, chunk))
-
-        if sentence_ends:
-            split_index = start + sentence_ends[-1].end()
-            overlap_start = start + sentence_ends[-2].end() if len(sentence_ends) >= 2 else split_index
-            overlap_length = split_index - overlap_start
-
-            if overlap_length > OVERLAP_SIZE:
-                desired_start = split_index - OVERLAP_SIZE
-                desired_start = max(desired_start, overlap_start)
-                overlap_start = _backtrack_to_word_boundary(text, desired_start, overlap_start)
-
-            chunks.append(text[start:split_index].strip())
-            start = overlap_start
-        else:
-            chunks.append(text[start:end].strip())
-            start = end
-    return chunks
-
+#region Chunker Helper Functions
 def _build_table_prefix(
     header_rows: str, 
     intro_text: str, 
@@ -66,35 +27,6 @@ def _format_table_slice(
 ):    
     table_body = f"{prefix}\n" + "\n".join(rows) if rows else prefix
     return f"{breadcrumb}\n\n{table_body}" if breadcrumb else table_body
-
-def split_tables(text, breadcrumb, target_chars, max_chars, intro_txt=""):
-    lines = [s for line in text.splitlines() if (s := line.strip())]
-    
-    if not lines:
-        return []
-    
-    header, rows = "\n".join(lines[:2]), lines[2:]
-    chunks, cur = [], []
-    prefix = _build_table_prefix(header, intro_txt, 1)
-    cur_len = len(prefix)
-    remaining = sum(len(r) + 1 for r in rows) 
-    
-    for row in rows:
-        cost = len(row) + 1
-        
-        if cur and cur_len + cost > target_chars and cur_len + remaining > max_chars:
-            chunks.append(_format_table_slice(prefix, breadcrumb, cur))
-            prefix = _build_table_prefix(header, intro_txt, len(chunks) + 1)
-            cur, cur_len = [], len(prefix)
-            
-        cur.append(row)
-        cur_len += cost
-        remaining -= cost
-        
-    if cur or not chunks:
-        chunks.append(_format_table_slice(prefix, breadcrumb, cur))
-        
-    return chunks
 
 def _flush(text: str, breadcrumb: str | None = None) -> str: 
     prefix = f"{breadcrumb}\n\n" if breadcrumb else ""
@@ -141,12 +73,109 @@ def _split_text(text: str, budget: int, overlap: int) -> list[str]:
     pieces.append(text[start:].strip())
     return pieces
 
-def chunk_section(text: str) -> list[str]:
+TABLE_SEPARATOR_RE = re.compile("^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+
+def _is_table(text: str) -> bool:
+    """Helper function to determine if a block is tabular or prose
+
+    Args:
+        text (str): Block of text to validate
+
+    Returns:
+        bool: True if block is a table, otherwise false
+    """
+    lines = [s for line in text.splitlines() if (s := line.strip())]
+    is_table = (
+        len(lines) >= 2
+        and bool(TABLE_SEPARATOR_RE.match(lines[1]))
+        and all(s.startswith("|") for s in lines)
+    )
+    
+    return is_table
+
+def _pull_intro_text(text: str) -> str:
+    sentences = [s.strip() for s in text.split(".") if s.strip()]
+    return sentences[-1] if sentences else ""
+#endregion
+
+def _backtrack_to_word_boundary(text, start, min_start):
+    while start > min_start and start < len(text) and not re.match(r"\s", text[start - 1]):
+        start -= 1
+    return start
+
+SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
+ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
+
+def chunk_doc(text):
+    chunks = []
+    start = 0
+
+    sentence_pattern = r'[.!?]["\']?(?=\s|$)'
+
+    while start < len(text):
+        if len(text) - start <= PROSE_MAX_CHUNK_SIZE:
+            chunks.append(text[start:].strip())
+            break
+
+        end = start + PROSE_MAX_CHUNK_SIZE
+        chunk = text[start:end]
+        sentence_ends = list(re.finditer(sentence_pattern, chunk))
+
+        if sentence_ends:
+            split_index = start + sentence_ends[-1].end()
+            overlap_start = start + sentence_ends[-2].end() if len(sentence_ends) >= 2 else split_index
+            overlap_length = split_index - overlap_start
+
+            if overlap_length > OVERLAP_SIZE:
+                desired_start = split_index - OVERLAP_SIZE
+                desired_start = max(desired_start, overlap_start)
+                overlap_start = _backtrack_to_word_boundary(text, desired_start, overlap_start)
+
+            chunks.append(text[start:split_index].strip())
+            start = overlap_start
+        else:
+            chunks.append(text[start:end].strip())
+            start = end
+    return chunks
+
+
+def split_tables(text, breadcrumb, target_chars, max_chars, intro_txt=""):
+    lines = [s for line in text.splitlines() if (s := line.strip())]
+    
+    if not lines:
+        return []
+    
+    header, rows = "\n".join(lines[:2]), lines[2:]
+    chunks, cur = [], []
+    prefix = _build_table_prefix(header, intro_txt, 1)
+    cur_len = len(prefix)
+    remaining = sum(len(r) + 1 for r in rows) 
+    
+    for row in rows:
+        cost = len(row) + 1
+        
+        if cur and cur_len + cost > target_chars and cur_len + remaining > max_chars:
+            chunks.append(_format_table_slice(prefix, breadcrumb, cur))
+            prefix = _build_table_prefix(header, intro_txt, len(chunks) + 1)
+            cur, cur_len = [], len(prefix)
+            
+        cur.append(row)
+        cur_len += cost
+        remaining -= cost
+        
+    if cur or not chunks:
+        chunks.append(_format_table_slice(prefix, breadcrumb, cur))
+        
+    return chunks
+
+
+def chunk_section(text: str, current_part: str = "") -> list[str]:
     """Split large text sections into pieces
 
     Args:
         text (str): Prose to split. Called for large sections of text
-
+        current_part (str): Part number inherited from calling function. Used in breadcrumb
+        
     Returns:
         list[str]: Document chunks in document order
     """
@@ -155,9 +184,8 @@ def chunk_section(text: str) -> list[str]:
     blocks = text.split("\n\n")
     
     current_item = ""
-    current_part = ""
-    breadcrumb = ""
     buffer = ""
+    breadcrumb = f"[{current_part}]" if current_part else ""
     
     for block in blocks: 
         block = block.strip()
@@ -165,18 +193,39 @@ def chunk_section(text: str) -> list[str]:
         if not block: 
             continue
         
-        parts = PARTS_RE.findall(block)
-        if parts: 
-            current_part = parts[-1]
-            current_item = None
-        items = ITEMS_RE.findall(block)
-        if items: 
-            current_item = items[-1]
+        item = ITEMS_RE.match(block)
+        
+        if item: 
+            if buffer: 
+                chunks.append(_flush(buffer, breadcrumb))
+                buffer = ""
+                
+            current_item = item.group(1)
+
             
         breadcrumb_parts = [p for p in (current_part, current_item) if p]
         breadcrumb = f"[{" | ".join(breadcrumb_parts)}]" if breadcrumb_parts else ""
         
+        is_table = _is_table(block)
+        
         budget = PROSE_MAX_CHUNK_SIZE - len(breadcrumb) - 2
+        
+        if is_table: 
+            # a trailing "...as follows:" block moves into the table prefix instead of staying in the prose chunk
+            rest, _, last = buffer.rpartition("\n\n")
+            if not rest and not last.endswith(":"): 
+                rest, last = buffer, ""
+            intro_txt = last if last.endswith(":") else ""
+            if not intro_txt: 
+                rest = buffer
+            if rest: 
+                chunks.append(_flush(rest, breadcrumb))
+            buffer = ""
+                
+            table_budget = TABLE_MAX_CHUNK_SIZE - len(breadcrumb) - 2
+            table_chunks = split_tables(block, breadcrumb, table_budget, budget, intro_txt)
+            chunks.extend(table_chunks)
+            continue
         
         if len(block) > budget: 
             if buffer:
@@ -327,8 +376,9 @@ def join_blocks(blocks: list[str]) -> list[str]:
     for block in blocks: 
         previous = out[-1] if out else ""
         is_plain = previous and not previous.startswith(("#", "|"))
+        block_is_plain = block and not block.startswith(("#", "|"))
         is_item = block.lstrip().startswith("- ")
-        if is_plain and not is_item and (_is_open(previous) or _is_open(block) or _starts_continuation(block)): 
+        if is_plain and block_is_plain and not is_item and (_is_open(previous) or _starts_continuation(block)): 
             glue = "" if previous.endswith((" ", "“")) or _starts_continuation(block) else " "
             out[-1] = previous + glue + block
         else: 

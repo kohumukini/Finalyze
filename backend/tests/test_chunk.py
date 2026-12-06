@@ -5,36 +5,33 @@ from pathlib import Path
 from itertools import chain
 
 from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section, _split_text
+from backend.services.chunk import _is_table, _pull_intro_text
 from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, PROSE_MIN_SIZE
 
-def filler(n): 
+#region Helpers
+ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
+
+def filler(n: int): 
     words = " ".join(f"w{i:04d}" for i in range(n // 6 + 1))
     return words[:n].rstrip()
 
-# FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
+def _extract_breadcrumb(text: str, part: str) -> str:
+    match = ITEMS_RE.match(text)
+    item = match.group(1) if match else ""
 
-# @pytest.mark.skipif(not FILES, reason = "run seed.py first")
-# @pytest.mark.parametrize("path", FILES, ids = lambda p: p.stem)
-# def test_chunker(path): 
-#     raw = path.read_text(encoding = "utf-8")
-#     cleaned = clean_markdown(raw)
-#     output = chunk_doc(cleaned)
-    
-#     average_length = sum(len(text) for text in output) / len(output)
-#     longest_chunk = max(output, key=len)
-#     smallest_chunk = min(output, key=len)
-    
-#     print(average_length)
-#     print(len(longest_chunk))
-#     print(len(smallest_chunk))
-    
-#     assert len(longest_chunk) <= PROSE_MAX_CHUNK_SIZE, longest_chunk
-#     assert len(smallest_chunk) >= 50, smallest_chunk
-    
-#region Testing Data - Split Tables Function
-BREADCRUMB = "[PART III | ITEM 7]"
+    breadcrumb = f"[{' | '.join(filter(None, [part, item]))}]"
+    return breadcrumb
+#endregion
+
+#region Shared Constants
+PART_I = "PART I"
+PART = "PART II"
+BREADCRUMB = f"[{PART} | Item 7]"
 TARGET_CHARS = 1000
-MAX_CHARS = 1300    
+MAX_CHARS = 1300
+#endregion
+
+#region Testing Data - Split Tables Function
 SMALL_TABLE = (
     "| Year | Revenue |\n"
     "| --- | --- |\n"
@@ -65,9 +62,9 @@ LARGE_TABLE = """
 | *First year sales annualized. |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | 2017 and 2023 were 53-week fiscal years but have been normalized for purposes of comparability. |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 """
-
 #endregion
-    
+
+#region Tests - Split Tables Function
 def test_table_splitter(): 
     result = split_tables(LARGE_TABLE, BREADCRUMB, TARGET_CHARS, MAX_CHARS, INTRO_TEXT)
     joined_output = "\n".join(result)
@@ -80,14 +77,17 @@ def test_table_splitter():
     assert all(s.startswith(BREADCRUMB) for s in result)
     assert not missing, f"Lost lines during split: {missing}"
     assert all(len(s) <= MAX_CHARS for s in result)
+#endregion
 
 #region Testing Data - Section Chunker
 ALLOWED_PARTS = ("I", "II", "III")
 MAX_ITEM = 14
 
-TEXT_WITH_HEADER = """
-# PART I
+HEADER = """
+### Item 7
+"""
 
+TEXT_WITH_HEADER = """
 ### Item 1A—Risk Factors
 
 The risks described below could materially and adversely affect our business, financial condition and results of operations. We could also be affected by additional risks that apply to all companies operating in the U.S. and globally, as well as other risks that are not presently known to us or that we currently consider to be immaterial. These Risk Factors should be carefully reviewed in conjunction with Management's Discussion and Analysis of Financial Condition and Results of Operations in Item 7 and our consolidated financial statements and related notes in Item 8 of this Report.
@@ -109,35 +109,7 @@ We intend to continue to open warehouses in new markets. Associated risks includ
 We have made and may continue to make investments and acquisitions to improve the speed, accuracy and efficiency of our supply chains and delivery channels. The effectiveness of these investments can be less predictable than opening new locations and might not provide the anticipated benefits or desired rates of return.
 """
 
-LARGE_TEXT_LARGE_PROSE = """
-# PART II
-
-### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
-
-(amounts in millions, except per share, share, percentages and warehouse count data)
-
-**Overview**
-
-Management's Discussion and Analysis of Financial Condition and Results of Operations (MD&A) is intended to promote understanding of the results of operations and financial condition. MD&A is provided as a supplement to, and should be read in conjunction with, our consolidated financial statements and the accompanying Notes to Financial Statements (Part II, Item 8 of this Form 10-K). This section generally discusses the results of operations for 2025 compared to 2024. For discussion related to the results of operations and changes in financial condition for 2024 compared to 2023 refer to Part II, Item 7, Management's Discussion and Analysis of Financial Condition and Results of Operations in our fiscal year 2024 Form 10-K, which was filed with the Securities and Exchange Commission (SEC) on October 9, 2024.
-
-We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
-
-Our philosophy is to provide our members with quality goods and services at competitive prices. We do not focus in the short-term on maximizing prices charged, but instead seek to maintain what we believe is a perception among our members of our “pricing authority” – consistently providing the most competitive values. Our net sales and gross margin are influenced in part by our merchandising and pricing strategies in response to cost increases. Those strategies can include, but are not limited to, working with our suppliers to share in absorbing cost increases, earlier-than-usual purchasing and in greater volumes, sourcing in the countries and regions where items are sold, as well as passing cost increases on to our members. Our investments in merchandise pricing may include reducing prices on merchandise to drive sales or meet competition and holding prices steady despite cost increases instead of passing the increases on to our members, negatively impacting gross margin and gross margin as a percentage of net sales (gross margin percentage) in the near term. Our e-commerce business, domestically and internationally, has a lower gross-margin percentage than our warehouse operations.
-
-Government actions in various countries relating to tariffs affect the costs of some of our merchandise. The degree of our exposure is dependent on (among other things) the type of goods, rates imposed, and timing of the tariffs. Higher tariffs are more likely to adversely impact rather than improve our results.
-
-We believe our gasoline business enhances traffic in our warehouses; it generally has a lower gross margin percentage and lower SG&A expense relative to our non-gasoline businesses. A higher penetration of gasoline sales will generally lower our gross margin percentage. Generally, rising gasoline prices benefit net sales growth which, given the higher sales base, negatively impacts our gross margin percentage but decreases our SG&A expenses as a percentage of net sales. A decline in gasoline prices has the inverse effect.
-
-We also achieve net sales growth by opening new warehouses. As our warehouse base grows and available and desirable sites become more difficult to secure, square footage growth becomes a comparatively less substantial component of growth. Negative aspects of such growth include lower initial operating profitability relative to existing warehouses and cannibalization of sales at existing warehouses when openings occur in existing markets. Our rate of square footage growth is generally higher in many of our foreign markets, due to the smaller base in those markets, and we expect that to continue.
-
-The membership format is integral to our business and profitability. This format is designed to reinforce member loyalty and provide continuing fee revenue. The extent to which we achieve growth in our membership base, increase the penetration of Executive memberships, and sustain high renewal rates materially influences our profitability. Our renewal rate, which excludes affiliates of Business members, is a trailing calculation that captures renewals during the period seven to eighteen months prior to the reporting date. Our paid-membership growth rate may be adversely impacted when warehouse openings occur in existing markets as compared to new markets. Our worldwide renewal rate is adversely impacted by membership growth in newer international markets and a higher penetration of memberships sold online, including through digital membership promotions, which renew at a slightly lower rate on average.
-
-Our financial performance depends heavily on controlling costs. While we believe that we have achieved successes in this area, some significant costs are partially outside our control, particularly health care and utility expenses. With respect to the compensation of our employees, our philosophy is not to seek to minimize their wages and benefits. Rather, we believe that achieving our longer-term objectives of reducing employee turnover, increasing productivity and enhancing employee satisfaction requires maintaining compensation levels that are better than the industry average for much of our workforce. This may cause us, for example, to absorb costs that other employers might seek to pass through to their workforces. Because our business operates on very low margins, modest changes in various items in the consolidated statements of income, particularly merchandise costs and SG&A expenses, can have substantial impacts on net income.
-"""
-
 LARGE_TEXT_LARGE_PROSE_LARGE_TABLE = r"""
-# PART II
-
 ### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
 
 (amounts in millions, except per share, share, percentages and warehouse count data)
@@ -222,8 +194,6 @@ Membership fee revenue increased 10% in 2025, driven by new member sign-ups and 
 """
 
 MULTIPLE_OVERSIZED_TEXT = """
-# PART II
-
 ### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
 
 We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
@@ -234,20 +204,55 @@ We believe that the most important driver of our profitability is increasing net
 
 """
 
-BREADCRUMB = "[PART II | Item 7]"
+LARGE_TEXT_LARGE_PROSE_MULTI_HEADERS = """
+### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
 
-HEADER = """
-# PART II
+(amounts in millions, except per share, share, percentages and warehouse count data)
 
-### Item 7
+**Overview**
+
+### Item 7A—Quantitative and Qualitative Disclosures About Market Risk
+
+Management's Discussion and Analysis of Financial Condition and Results of Operations (MD&A) is intended to promote understanding of the results of operations and financial condition. MD&A is provided as a supplement to, and should be read in conjunction with, our consolidated financial statements and the accompanying Notes to Financial Statements (Part II, Item 8 of this Form 10-K). This section generally discusses the results of operations for 2025 compared to 2024. For discussion related to the results of operations and changes in financial condition for 2024 compared to 2023 refer to Part II, Item 7, Management's Discussion and Analysis of Financial Condition and Results of Operations in our fiscal year 2024 Form 10-K, which was filed with the Securities and Exchange Commission (SEC) on October 9, 2024.
+
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
+
+### Item 8—Financial Statements and Supplementary Data
+
+Our philosophy is to provide our members with quality goods and services at competitive prices. We do not focus in the short-term on maximizing prices charged, but instead seek to maintain what we believe is a perception among our members of our “pricing authority” – consistently providing the most competitive values. Our net sales and gross margin are influenced in part by our merchandising and pricing strategies in response to cost increases. Those strategies can include, but are not limited to, working with our suppliers to share in absorbing cost increases, earlier-than-usual purchasing and in greater volumes, sourcing in the countries and regions where items are sold, as well as passing cost increases on to our members. Our investments in merchandise pricing may include reducing prices on merchandise to drive sales or meet competition and holding prices steady despite cost increases instead of passing the increases on to our members, negatively impacting gross margin and gross margin as a percentage of net sales (gross margin percentage) in the near term. Our e-commerce business, domestically and internationally, has a lower gross-margin percentage than our warehouse operations.
+
+Government actions in various countries relating to tariffs affect the costs of some of our merchandise. The degree of our exposure is dependent on (among other things) the type of goods, rates imposed, and timing of the tariffs. Higher tariffs are more likely to adversely impact rather than improve our results.
+
+We believe our gasoline business enhances traffic in our warehouses; it generally has a lower gross margin percentage and lower SG&A expense relative to our non-gasoline businesses. A higher penetration of gasoline sales will generally lower our gross margin percentage. Generally, rising gasoline prices benefit net sales growth which, given the higher sales base, negatively impacts our gross margin percentage but decreases our SG&A expenses as a percentage of net sales. A decline in gasoline prices has the inverse effect.
+
+### Item 9—Changes in and disagreements with Accountants
+
+We also achieve net sales growth by opening new warehouses. As our warehouse base grows and available and desirable sites become more difficult to secure, square footage growth becomes a comparatively less substantial component of growth. Negative aspects of such growth include lower initial operating profitability relative to existing warehouses and cannibalization of sales at existing warehouses when openings occur in existing markets. Our rate of square footage growth is generally higher in many of our foreign markets, due to the smaller base in those markets, and we expect that to continue.
+
+The membership format is integral to our business and profitability. This format is designed to reinforce member loyalty and provide continuing fee revenue. The extent to which we achieve growth in our membership base, increase the penetration of Executive memberships, and sustain high renewal rates materially influences our profitability. Our renewal rate, which excludes affiliates of Business members, is a trailing calculation that captures renewals during the period seven to eighteen months prior to the reporting date. Our paid-membership growth rate may be adversely impacted when warehouse openings occur in existing markets as compared to new markets. Our worldwide renewal rate is adversely impacted by membership growth in newer international markets and a higher penetration of memberships sold online, including through digital membership promotions, which renew at a slightly lower rate on average.
+
+Our financial performance depends heavily on controlling costs. While we believe that we have achieved successes in this area, some significant costs are partially outside our control, particularly health care and utility expenses. With respect to the compensation of our employees, our philosophy is not to seek to minimize their wages and benefits. Rather, we believe that achieving our longer-term objectives of reducing employee turnover, increasing productivity and enhancing employee satisfaction requires maintaining compensation levels that are better than the industry average for much of our workforce. This may cause us, for example, to absorb costs that other employers might seek to pass through to their workforces. Because our business operates on very low margins, modest changes in various items in the consolidated statements of income, particularly merchandise costs and SG&A expenses, can have substantial impacts on net income.
+"""
+
+test_input = (
+    "### Item 7\n\n"
+    f"{filler(2500)}\n\n"   
+    f"{filler(1975)}"
+)
+
+TABLE_INTRO_TEXT = """
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
+
+The following graph provides information concerning average sales per warehouse over a 10-year period.
 """
 
 #endregion
 
+#region Tests - Section Chunker
 def test_chunk_section(): 
-    result = chunk_section(LARGE_TEXT_LARGE_PROSE_LARGE_TABLE)
-    small_result = chunk_section(TEXT_WITH_HEADER)
-    concurrent_oversized_result = chunk_section(MULTIPLE_OVERSIZED_TEXT)
+    result = chunk_section(LARGE_TEXT_LARGE_PROSE_LARGE_TABLE, PART)
+    small_result = chunk_section(TEXT_WITH_HEADER, PART_I)
+    concurrent_oversized_result = chunk_section(MULTIPLE_OVERSIZED_TEXT, PART)
         
     breadcrumb_counts = [c.count(BREADCRUMB) for c in result]
     
@@ -274,7 +279,7 @@ def test_chunk_section():
 def test_chunk_section_border(): 
     temp = filler(1990)
     filler_text = f"{HEADER.strip()}\n\n{temp}"
-    result = chunk_section(filler_text)
+    result = chunk_section(filler_text, PART)
 
     original = set(filler_text.split())
     chunk_words = set(word for chunk in result for word in chunk.split())
@@ -290,23 +295,8 @@ def test_chunk_section_border():
         for c in result
     )
 
-#region Empty Flush
-test_input = (
-    "# PART II\n\n"
-    "### Item 7\n\n"
-    f"{filler(2500)}\n\n"   
-    f"{filler(1975)}"
-)
-#endregion     
-    
 def test_chunk_section_empty_flush(): 
-    result = chunk_section(test_input)
-
-    for c in result: 
-        print("=== Chunk Split ===")
-        print(len(c))
-        print(c)
-        print()
+    result = chunk_section(test_input, PART)
 
     assert all(
         c.count(BREADCRUMB) == 1
@@ -325,10 +315,78 @@ def test_chunk_section_no_breadcrumb_only_chunk():
     budget = PROSE_MAX_CHUNK_SIZE - len(BREADCRUMB) - 2
     # oversized block empties the buffer, then a block that fits exactly
     text = f"{HEADER.strip()}\n\n{filler(3000)}\n\n{filler(budget)}"
-    result = chunk_section(text)
+    result = chunk_section(text, PART)
 
     assert all(c.strip() != BREADCRUMB for c in result), [len(c) for c in result]
 
+def test_is_table_helper(): 
+    result = _is_table(LARGE_TABLE)
+    
+    assert result 
+    
+def test_pull_intro_helper(): 
+    result = _pull_intro_text(TABLE_INTRO_TEXT)
+        
+    print("=== RESULT ===")
+    print(result)
+    
+    assert result == INTRO_TEXT
+
+@pytest.mark.parametrize("text", [
+    f"### Item 7—Management\n\n{filler(500)}\n\n{filler(500)}",
+    f"### Item 7—Management\n\n{filler(400)}\n\n{filler(400)}",
+    # one Item spread over several chunks
+    f"### Item 7—Management\n\n{filler(900)}\n\n{filler(900)}\n\n{filler(900)}",
+    # letter suffix, short Item
+    "### Item 9B—Other Information\n\nNone.",
+    # single block over max size, so it goes through _split_text
+    f"### Item 1A—Risk Factors\n\n{filler(5000)}",
+    # ordinary sub-heading
+    f"## Item 8—Financial Statements\n\n{filler(900)}\n\n#### Revenue\n\n{filler(900)}\n\n{filler(900)}",
+    # stray PART heading must not change the label
+    f"### Item 7—Management\n\n{filler(900)}\n\n# PART III\n\n{filler(900)}\n\n{filler(900)}",
+    # Item mentioned in prose is not a heading
+    f"### Item 7—Management\n\n{filler(900)}\n\nItem 8 of this report has the statements.\n\n{filler(900)}"
+])
+def test_chunk_section_proper_breadcrumb(text):
+    result = chunk_section(text, PART)
+    
+    for r in result: 
+    #     print("\n=== CHUNK BREAK ===")
+    #     print(r)
+    #     print()
+        bread = _extract_breadcrumb(text, PART)
+        
+        assert r.startswith(bread)
+#endregion
+
+#region Testing Data - Text Splitter
+LARGE_TEXT_LARGE_PROSE = """
+### Item 7—Management's Discussion and Analysis of Financial Condition and Results of Operations
+
+(amounts in millions, except per share, share, percentages and warehouse count data)
+
+**Overview**
+
+Management's Discussion and Analysis of Financial Condition and Results of Operations (MD&A) is intended to promote understanding of the results of operations and financial condition. MD&A is provided as a supplement to, and should be read in conjunction with, our consolidated financial statements and the accompanying Notes to Financial Statements (Part II, Item 8 of this Form 10-K). This section generally discusses the results of operations for 2025 compared to 2024. For discussion related to the results of operations and changes in financial condition for 2024 compared to 2023 refer to Part II, Item 7, Management's Discussion and Analysis of Financial Condition and Results of Operations in our fiscal year 2024 Form 10-K, which was filed with the Securities and Exchange Commission (SEC) on October 9, 2024.
+
+We believe that the most important driver of our profitability is increasing net sales, particularly comparable sales. Net sales includes our core merchandise categories (foods and sundries, non-foods, and fresh foods), warehouse ancillary (gasoline, pharmacy, optical, food court, hearing aids, and tire installation) and other businesses (e-commerce, business centers, travel, and other). E-commerce and business center sales are allocated to the appropriate merchandise categories in the Net Sales discussion. The 2% reward associated with Executive membership reduces net sales and is allocated to the category in which the reward is generated (core merchandise categories, warehouse ancillary, and other businesses). Comparable sales is defined as net sales from warehouses open for more than one year, including remodels, relocations and expansions, and sales related to e-commerce sites operating for more than one year. The measure is intended as supplemental information and is not a substitute for net sales presented in accordance with U.S. generally accepted accounting principles (U.S. GAAP) and should be reviewed in conjunction with results reported in accordance with U.S. GAAP. Comparable sales growth is achieved through increasing shopping frequency from new and existing members and the amount they spend on each visit (average ticket). Sales comparisons can also be particularly influenced by certain factors that are beyond our control: fluctuations in currency exchange rates (with respect to our international operations) and inflation or deflation in the cost of gasoline and associated competitive conditions. The higher our comparable sales exclusive of these items, the more we can leverage our selling, general and administrative (SG&A) expenses, reducing them as a percentage of sales and enhancing profitability. Generating comparable sales growth is foremost a question of making available the right merchandise at the right prices, a skill that we believe we have repeatedly demonstrated over the long-term. Another substantial factor in net sales growth is the health of the economies in which we do business, including the effects of inflation or deflation, especially the United States. Net sales growth and gross margins are also impacted by competition, which is vigorous and widespread, across a wide range of global, national and regional wholesalers and retailers, including those with e-commerce operations. While we cannot control or reliably predict general economic health or changes in competition, we believe that we have been successful historically in adapting our business to these changes, such as through adjustments to our pricing and merchandise mix, including increasing the penetration of our private-label items, and through online offerings.
+
+Our philosophy is to provide our members with quality goods and services at competitive prices. We do not focus in the short-term on maximizing prices charged, but instead seek to maintain what we believe is a perception among our members of our “pricing authority” – consistently providing the most competitive values. Our net sales and gross margin are influenced in part by our merchandising and pricing strategies in response to cost increases. Those strategies can include, but are not limited to, working with our suppliers to share in absorbing cost increases, earlier-than-usual purchasing and in greater volumes, sourcing in the countries and regions where items are sold, as well as passing cost increases on to our members. Our investments in merchandise pricing may include reducing prices on merchandise to drive sales or meet competition and holding prices steady despite cost increases instead of passing the increases on to our members, negatively impacting gross margin and gross margin as a percentage of net sales (gross margin percentage) in the near term. Our e-commerce business, domestically and internationally, has a lower gross-margin percentage than our warehouse operations.
+
+Government actions in various countries relating to tariffs affect the costs of some of our merchandise. The degree of our exposure is dependent on (among other things) the type of goods, rates imposed, and timing of the tariffs. Higher tariffs are more likely to adversely impact rather than improve our results.
+
+We believe our gasoline business enhances traffic in our warehouses; it generally has a lower gross margin percentage and lower SG&A expense relative to our non-gasoline businesses. A higher penetration of gasoline sales will generally lower our gross margin percentage. Generally, rising gasoline prices benefit net sales growth which, given the higher sales base, negatively impacts our gross margin percentage but decreases our SG&A expenses as a percentage of net sales. A decline in gasoline prices has the inverse effect.
+
+We also achieve net sales growth by opening new warehouses. As our warehouse base grows and available and desirable sites become more difficult to secure, square footage growth becomes a comparatively less substantial component of growth. Negative aspects of such growth include lower initial operating profitability relative to existing warehouses and cannibalization of sales at existing warehouses when openings occur in existing markets. Our rate of square footage growth is generally higher in many of our foreign markets, due to the smaller base in those markets, and we expect that to continue.
+
+The membership format is integral to our business and profitability. This format is designed to reinforce member loyalty and provide continuing fee revenue. The extent to which we achieve growth in our membership base, increase the penetration of Executive memberships, and sustain high renewal rates materially influences our profitability. Our renewal rate, which excludes affiliates of Business members, is a trailing calculation that captures renewals during the period seven to eighteen months prior to the reporting date. Our paid-membership growth rate may be adversely impacted when warehouse openings occur in existing markets as compared to new markets. Our worldwide renewal rate is adversely impacted by membership growth in newer international markets and a higher penetration of memberships sold online, including through digital membership promotions, which renew at a slightly lower rate on average.
+
+Our financial performance depends heavily on controlling costs. While we believe that we have achieved successes in this area, some significant costs are partially outside our control, particularly health care and utility expenses. With respect to the compensation of our employees, our philosophy is not to seek to minimize their wages and benefits. Rather, we believe that achieving our longer-term objectives of reducing employee turnover, increasing productivity and enhancing employee satisfaction requires maintaining compensation levels that are better than the industry average for much of our workforce. This may cause us, for example, to absorb costs that other employers might seek to pass through to their workforces. Because our business operates on very low margins, modest changes in various items in the consolidated statements of income, particularly merchandise costs and SG&A expenses, can have substantial impacts on net income.
+"""
+#endregion
+
+#region Tests - Text Splitter
 def test_text_splitter():
     result = _split_text(LARGE_TEXT_LARGE_PROSE, MAX_CHARS, OVERLAP_SIZE)
     
@@ -361,3 +419,17 @@ def test_text_splitter_always_finishes(text):
 
     assert len(result) > 1
     assert all(0 < len(c) <= 200 for c in result)
+#endregion
+
+#region - Fixture Chunker
+FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
+
+@pytest.mark.skipif(not FILES, reason = "run seed.py first")
+@pytest.mark.parametrize("path", FILES, ids = lambda p: p.stem)
+def test_chunker(path): 
+    raw = path.read_text(encoding = "utf-8")
+    cleaned = clean_markdown(raw)
+    output = chunk_doc(cleaned)
+    
+    
+#endregion
