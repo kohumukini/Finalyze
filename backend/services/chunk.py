@@ -92,10 +92,6 @@ def _is_table(text: str) -> bool:
     )
     
     return is_table
-
-def _pull_intro_text(text: str) -> str:
-    sentences = [s.strip() for s in text.split(".") if s.strip()]
-    return sentences[-1] if sentences else ""
 #endregion
 
 def _backtrack_to_word_boundary(text, start, min_start):
@@ -213,10 +209,8 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
         if is_table: 
             # a trailing "...as follows:" block moves into the table prefix instead of staying in the prose chunk
             rest, _, last = buffer.rpartition("\n\n")
-            if not rest and not last.endswith(":"): 
-                rest, last = buffer, ""
             intro_txt = last if last.endswith(":") else ""
-            if not intro_txt: 
+            if not intro_txt:
                 rest = buffer
             if rest: 
                 chunks.append(_flush(rest, breadcrumb))

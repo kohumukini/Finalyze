@@ -5,7 +5,7 @@ from pathlib import Path
 from itertools import chain
 
 from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section, _split_text
-from backend.services.chunk import _is_table, _pull_intro_text
+from backend.services.chunk import _is_table
 from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, PROSE_MIN_SIZE
 
 #region Helpers
@@ -323,14 +323,6 @@ def test_is_table_helper():
     result = _is_table(LARGE_TABLE)
     
     assert result 
-    
-def test_pull_intro_helper(): 
-    result = _pull_intro_text(TABLE_INTRO_TEXT)
-        
-    print("=== RESULT ===")
-    print(result)
-    
-    assert result == INTRO_TEXT
 
 @pytest.mark.parametrize("text", [
     f"### Item 7—Management\n\n{filler(500)}\n\n{filler(500)}",
