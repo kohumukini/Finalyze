@@ -100,6 +100,7 @@ def _backtrack_to_word_boundary(text, start, min_start):
     return start
 
 SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
+PART_EXTRACT = re.compile(r"(?m)^#\s*(PART\s+[IVX]+)\b")
 ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
 
 def chunk_doc(text):
@@ -192,7 +193,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
         item = ITEMS_RE.match(block)
         
         if item: 
-            if buffer: 
+            if buffer and current_item: 
                 chunks.append(_flush(buffer, breadcrumb))
                 buffer = ""
                 
@@ -245,9 +246,11 @@ def chunk_document(text: str) -> list[str]:
     chunks = []
     sections = re.split(SECTION_PART, text)[1:4]
     for section in sections: 
-        section_chunks = chunk_section(section)
+        part = PART_EXTRACT.search(section)
+        section_chunks = chunk_section(section, part.group(1))
         chunks.extend(section_chunks)
         
+    # if empty, error will be raised at ingestion level
     return chunks
 #endregion
 

@@ -1,14 +1,19 @@
 from google import genai
 from google.genai import types
 
+from time import sleep
+
 from ..core.config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, GOOGLE_KEY
 from ..core.logger import get_logger
 
 logger = get_logger(__name__)
 
-# 32 max-size chunks (500 chars each) measure ~3.6k tokens, under the 4k-per-request budget.
-# The API itself rejects more than 100 inputs per request.
+# The Gemini API Limitations: 
+# 100 Requests Per Minute
+# 30k Tokens Per Minute
+# 1k Requests Per Day
 BATCH_SIZE = 32
+SLEEP_TIME = 21
 
 _gemini_client: genai.Client | None = None
 
@@ -57,4 +62,8 @@ def embed_chunks(texts: list[str]) -> list[list[float]]:
                 logger.error("Embedding has wrong shape for batch starting at %d", start)
                 raise RuntimeError(f"Expected {EMBEDDING_DIMENSIONS}-dimension embedding")
             vectors.append(embedding.values)
+            
+        if (len(texts) > BATCH_SIZE): 
+            sleep(SLEEP_TIME)
+        
     return vectors

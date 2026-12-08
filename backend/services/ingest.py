@@ -1,21 +1,30 @@
 import os
+
+import hashlib
+import json
+
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core.config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
 from ..core.database import Chunks, Documents, SessionLocal, init_db
 from ..core.logger import configure_logging, get_logger
 from .embed import embed_chunks
-from .chunk import chunk_doc
+from .chunk import chunk_document, clean_markdown
 
 logger = get_logger(__name__)
 DOCS_DIR = Path(__file__).resolve().parents[2] / "docs"
 
+def _document_fingerprint(chunks: list[str], embedding_model: str, chunk_dimensions: int) -> str:
+    payload = json.dumps([chunks, embedding_model, chunk_dimensions])
+    return hashlib.sha256(payload.encode()).hexdigest()
+
 def load_documents(): 
     documents = []
     for filename in sorted(os.listdir(DOCS_DIR)):
-        if filename.endswith(".txt"): 
+        if filename.endswith(".md"): 
             filepath = DOCS_DIR / filename
             with open(filepath, "r", encoding="utf-8") as f:
                 text = f.read()
@@ -31,21 +40,36 @@ def ingest_documents(db: Session) -> int:
     """Replace the database copy of local text documents and their embeddings."""
     ingested_chunks = 0
     for document_data in load_documents():
-        chunks = [c for c in chunk_doc(document_data["text"]) if c]
+        text = document_data['text']
+        chunks = [c for c in chunk_document(clean_markdown(text)) if c]
+        
+        if not chunks: 
+            raise ValueError("Chunking produced an empty list; document may be blank or unreadable")
+        
         document = db.execute(
-            select(Documents).where(Documents.document_name == document_data["filename"])
+            select(Documents).where(
+                Documents.document_name == document_data["filename"],
+            )
         ).scalar_one_or_none()
-
-        if document is None:
+        
+        current_hash = _document_fingerprint(chunks, EMBEDDING_MODEL, EMBEDDING_DIMENSIONS)
+        
+        if document and current_hash == document.metadata_.get("fingerprint"): 
+            continue
+        
+        if document: 
+            document.content = document_data["text"]
+            document.metadata_ = {**(document.metadata or {}), "fingerprint": current_hash}
+            document.chunks.clear()
+        else:
             document = Documents(
                 content=document_data["text"],
                 document_name = document_data["filename"],
+                metadata_ = { "fingerprint": current_hash }
             )
             db.add(document)
-            db.flush()
-        else:
-            document.content = document_data["text"]
-            document.chunks.clear()
+            
+            
 
         embeddings = embed_chunks(chunks)
         document.chunks.extend(
@@ -54,7 +78,7 @@ def ingest_documents(db: Session) -> int:
         )
         ingested_chunks += len(chunks)
 
-    db.commit()
+        db.commit()
     return ingested_chunks
 
 if __name__ == "__main__":
