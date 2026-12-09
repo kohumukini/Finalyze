@@ -15,7 +15,7 @@
 
 **Finalyze** was built to explore the internal mechanics of Retrieval-Augmented Generation (RAG) systems, bypassing black-box frameworks like LangChain or LlamaIndex. 
 
-The primary goal was to design, develop, and deploy a fully functional RAG system to parse, store, and query dense documents accurately.
+The primary goal was to design, develop, and deploy a fully functional RAG system to parse, store, and query dense 10-K documents accurately.
 
 ### Key Focus Areas
 - **Full-Stack lifecycle and Project Management:** Designed, built, and version-controlled application from static HTML webpages, through containerized backends, into full-stack deployment on Render
@@ -111,21 +111,11 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 - [x] PyTest Suite
 - [x] Render model output
 - [x] Markdown cleaner for 10-K filings (golden-master cases + invariant tests on 15 real filings)
-- [ ] Table-aware chunker
+- [x] Table-aware chunker
   - Cut only at sentence ends, block boundaries, table rows, or before headings (no mid-word cuts)
   - Repeat the table header row and prepend the section heading on split tables
   - No tiny leftover chunks
-- [ ] Build document ingestion pipeline (edgartools → clean → chunk → embed → store, as one command)
-- [ ] Merge to `main` and re-ingest (planned alongside the database reset)
-- [ ] XBRL lookup for exact financial figures
-- [ ] Migrate to React/TypeScript/Tailwind for frontend & adjust UI view
-- [x] Render model output
-- [x] Markdown cleaner for 10-K filings (golden-master cases + invariant tests on 15 real filings)
-- [ ] Table-aware chunker
-  - Cut only at sentence ends, block boundaries, table rows, or before headings (no mid-word cuts)
-  - Repeat the table header row and prepend the section heading on split tables
-  - No tiny leftover chunks
-- [ ] Build document ingestion pipeline (edgartools → clean → chunk → embed → store, as one command)
+- [x] Build document ingestion pipeline (edgartools → clean → chunk → embed → store, as one command)
 - [ ] Merge to `main` and re-ingest (planned alongside the database reset)
 - [ ] XBRL lookup for exact financial figures
 - [ ] Migrate to React/TypeScript/Tailwind for frontend & adjust UI view
