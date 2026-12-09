@@ -59,7 +59,7 @@ def ingest_documents(db: Session) -> int:
         
         if document: 
             document.content = document_data["text"]
-            document.metadata_ = {**(document.metadata or {}), "fingerprint": current_hash}
+            document.metadata_ = {**(document.metadata_ or {}), "fingerprint": current_hash}
             document.chunks.clear()
         else:
             document = Documents(

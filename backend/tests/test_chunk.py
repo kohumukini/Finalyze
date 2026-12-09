@@ -324,8 +324,23 @@ def test_is_table_helper():
     
     assert result 
     
-def test_chunk_overlap(): 
-    result = chunk_document()
+@pytest.mark.parametrize("text", [
+    f"{filler(1200)}\n\n{filler(2500)}", 
+    f"{filler(2500)}",
+    f"{filler(500)}\n\n{filler(1500)}\n\n{filler(500)}\n\n{filler(1200)}\n\n"
+])
+def test_chunk_overlap(text): 
+    result = chunk_section(text)
+    
+    print(len(result))
+    
+    for prev_chunk, next_chunk in zip(result, result[1:]): 
+        print("PREVIOUS")
+        print(prev_chunk[-OVERLAP_SIZE:])
+        print("NEXT")
+        print(next_chunk[:OVERLAP_SIZE])
+        print("END")
+        assert prev_chunk[-OVERLAP_SIZE:] == next_chunk[:OVERLAP_SIZE]
 
 @pytest.mark.parametrize("text", [
     f"### Item 7—Management\n\n{filler(500)}\n\n{filler(500)}",

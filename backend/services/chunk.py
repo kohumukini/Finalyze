@@ -210,7 +210,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
         if is_table: 
             # a trailing "...as follows:" block moves into the table prefix instead of staying in the prose chunk
             rest, _, last = buffer.rpartition("\n\n")
-            intro_txt = last if last.endswith(":") else ""
+            intro_txt = last if last.endswith(":") or last.endswith("**") else ""
             if not intro_txt:
                 rest = buffer
             if rest: 
