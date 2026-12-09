@@ -4,7 +4,7 @@ import pytest
 from pathlib import Path
 from itertools import chain
 
-from backend.services.chunk import clean_markdown, chunk_doc, split_tables, chunk_section, _split_text
+from backend.services.chunk import clean_markdown, chunk_document, split_tables, chunk_section, _split_text
 from backend.services.chunk import _is_table
 from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, PROSE_MIN_SIZE
 
@@ -323,6 +323,9 @@ def test_is_table_helper():
     result = _is_table(LARGE_TABLE)
     
     assert result 
+    
+def test_chunk_overlap(): 
+    result = chunk_document()
 
 @pytest.mark.parametrize("text", [
     f"### Item 7—Management\n\n{filler(500)}\n\n{filler(500)}",
@@ -421,7 +424,7 @@ FILES = sorted(Path(__file__).parent.glob("fixtures/*.md"))
 def test_chunker(path): 
     raw = path.read_text(encoding = "utf-8")
     cleaned = clean_markdown(raw)
-    output = chunk_doc(cleaned)
+    output = chunk_document(cleaned)
     
     
 #endregion

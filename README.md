@@ -66,7 +66,7 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 **Ingestion path** (in progress)
 
 ```text
-  edgartools (10-K markdown) -> clean_markdown -> chunk_doc -> Gemini Embedding 2 -> pgvector
+  edgartools (10-K markdown) -> clean_markdown -> chunk_document -> Gemini Embedding 2 -> pgvector
 ```
 
 ## Tech
