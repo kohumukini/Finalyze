@@ -11,6 +11,8 @@
 </div>
 
 ## Overview
+*Currently In Development: Branch - multi-layer-llm-v2*
+
 **Finalyze** was built to explore the internal mechanics of Retrieval-Augmented Generation (RAG) systems, bypassing black-box frameworks like LangChain or LlamaIndex. 
 
 The primary goal was to design, develop, and deploy a fully functional RAG system to parse, store, and query dense documents accurately.
@@ -27,6 +29,10 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 **2. API Management & Rate Limiting:** Implemented middle-ware rate limiting to reduce API abuse and prevent LLM provider throttling. API management is a broad area that expands past rate limiting and routing. Finalyze is a stepping stone to build an understanding of API management.
 
 **3. Deployment:** Configured deployment on Render ensuring proper routing between the static frontend assets and FastAPI endpoints.
+
+**4. Testing on Real Data:** Example-based tests alone missed bugs that only appeared in full SEC filings (multi-level tables, double-spaced headings, page footers). Invariant tests run across 15 real 10-Ks check properties that must always hold: no number lost or invented, no leftover noise, and cleaning twice changes nothing. When an invariant fails, the first question is whether the code or the expectation is wrong.
+
+**5. Embeddings and Tables:** Embeddings capture what a chunk is about, not which number belongs to which year. A raw markdown table and a regrouped one embed nearly identically, so tables are kept as-is. What matters for retrieval is that a chunk carries its labels, header row, and section heading. Exact figures are better served later by structured XBRL lookup alongside RAG.
 
 **4. Testing on Real Data:** Example-based tests alone missed bugs that only appeared in full SEC filings (multi-level tables, double-spaced headings, page footers). Invariant tests run across 15 real 10-Ks check properties that must always hold: no number lost or invented, no leftover noise, and cleaning twice changes nothing. When an invariant fails, the first question is whether the code or the expectation is wrong.
 
@@ -81,6 +87,14 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 | **Documents** | SEC 10-K filings via edgartools (Apple, Costco, T-Mobile) |
 | **Testing** | pytest (golden-master cases + invariant tests on real filings) |
 | **Deployment** | Render |
+| **Frontend** | HTML, CSS, JavaScript (static; React/TypeScript migration planned) |
+| **Backend** | Python, FastAPI, SQLAlchemy, SlowAPI (rate limiting) |
+| **Database** | PostgreSQL + pgvector |
+| **LLM** | Groq: gpt-oss-120b (answers), gpt-oss-20b (gatekeeper & query rewriting) |
+| **Embeddings** | Gemini Embedding 2 (768 dimensions) |
+| **Documents** | SEC 10-K filings via edgartools (Apple, Costco, T-Mobile) |
+| **Testing** | pytest (golden-master cases + invariant tests on real filings) |
+| **Deployment** | Render |
 
 ## Features
 
@@ -95,6 +109,16 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
   - Data storage within server service
 - [x] Implement LLM for query gatekeeping & multi-query generation
 - [x] PyTest Suite
+- [x] Render model output
+- [x] Markdown cleaner for 10-K filings (golden-master cases + invariant tests on 15 real filings)
+- [ ] Table-aware chunker
+  - Cut only at sentence ends, block boundaries, table rows, or before headings (no mid-word cuts)
+  - Repeat the table header row and prepend the section heading on split tables
+  - No tiny leftover chunks
+- [ ] Build document ingestion pipeline (edgartools → clean → chunk → embed → store, as one command)
+- [ ] Merge to `main` and re-ingest (planned alongside the database reset)
+- [ ] XBRL lookup for exact financial figures
+- [ ] Migrate to React/TypeScript/Tailwind for frontend & adjust UI view
 - [x] Render model output
 - [x] Markdown cleaner for 10-K filings (golden-master cases + invariant tests on 15 real filings)
 - [ ] Table-aware chunker
