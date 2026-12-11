@@ -223,14 +223,17 @@ main {
 }
 
 .chat-bubble {
-    display: flex;
-    align-items: flex-start;
     max-width: 85%;
     padding: 10px 12px;
     border-radius: 12px;
     line-height: 1.4;
     word-break: break-word;
 }
+
+.llm-bubble > :first-child { margin-top: 0; }
+.llm-bubble > :last-child  { margin-bottom: 0; }
+.llm-bubble p, .llm-bubble ul, .llm-bubble ol { margin: 0.5em 0; }
+.llm-bubble h1, .llm-bubble h2, .llm-bubble h3 { font-size: 1em; margin: 0.6em 0 0.3em; }
 
 .user-bubble {
     align-self: flex-end;

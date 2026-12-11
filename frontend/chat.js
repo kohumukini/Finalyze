@@ -9,7 +9,10 @@ const API_BASE_URL = (window.location.hostname === 'localhost' || window.locatio
 function createBubble(text, type) {
   const bubble = document.createElement('div');
   bubble.className = `chat-bubble ${type === 'user' ? 'user-bubble' : 'llm-bubble'}`;
-  bubble.textContent = text;
+  
+  if (type === 'user') bubble.textContent = text; 
+  else bubble.innerHTML = DOMPurify.sanitize(marked.parse(text));
+
   chatConversation.appendChild(bubble);
   chatConversation.scrollTop = chatConversation.scrollHeight;
 }

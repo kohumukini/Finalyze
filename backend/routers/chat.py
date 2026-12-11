@@ -42,7 +42,7 @@ def chat(request: Request, payload: ChatRequest, db: Session = Depends(get_db_se
         assistant_response_text = generate_response(sources, payload.previous_conversation, user_message)
         logger.info("Groq chat completed successfully")
     except Exception as exc:
-        logger.error("Chat pipeline failed: %s", exc, exc_info=True)
+        logger.error("[Chat Response] Chat pipeline failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=502, detail="Unable to generate a response.") from exc
 
     return ChatResponse(
