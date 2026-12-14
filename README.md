@@ -11,7 +11,7 @@
 </div>
 
 ## Overview
-*Currently In Development: Branch - multi-layer-llm-v2*
+*Currently In Development: Branch - 10_k_integration*
 
 **Finalyze** was built to explore the internal mechanics of Retrieval-Augmented Generation (RAG) systems, bypassing black-box frameworks like LangChain or LlamaIndex. 
 
