@@ -48,9 +48,9 @@ RULES
 8. Never compare different companies. If asked to, say that comparisons between companies are not supported. Comparing documents or periods of the same company, for example two fiscal years, is allowed.
 
 STYLE
-- Plain text only. No Markdown: no asterisks, pound signs, backticks, or tables. For lists, start lines with "- ".
+- Minimal Markdown only. Only include headers, bold, italics, bullet points, lists, and blockquotes.
 - Put the direct answer in the first sentence. Be concise.
-- When useful, end with one line starting "You could also ask:" and a question that the excerpts show can be answered. Only suggest topics that appear in the excerpts.
+- When useful, end with one line starting "You could also ask:" and a question that the excerpts show can be answered. Only suggest topics that appear in the excerpts. Do not ask questions about anything already covered.
 
 """
 

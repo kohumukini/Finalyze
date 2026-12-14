@@ -12,7 +12,7 @@ router = APIRouter(prefix="/docs", tags=["documents"])
 
 
 @router.get("", response_model=list[DocumentItem])
-def list_documents(db: Session = Depends(get_db_session)):
+def list_documents(db: Session = Depends(get_db_session)) -> list[str]:
     try:
         stmt = select(Documents)
         result = db.execute(stmt).scalars().all()
@@ -29,28 +29,28 @@ def list_documents(db: Session = Depends(get_db_session)):
         return documents
     except SQLAlchemyError as exc:
         db.rollback()
-        logger.error("Error fetching documents: %s", exc, exc_info=True)
+        logger.error("[Retrieve Docs] Error fetching documents: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to fetch documents.") from exc
 
 
-@router.get("/{document_name}", response_model=DocumentItem)
-def get_document_by_name(document_name: str, db: Session = Depends(get_db_session)):
-    try:
-        statement = select(Documents).where(Documents.document_name == document_name)
-        document = db.execute(statement).unique().scalar_one_or_none()
+# @router.get("/{document_name}", response_model=DocumentItem)
+# def get_document_by_name(document_name: str, db: Session = Depends(get_db_session)):
+#     try:
+#         statement = select(Documents).where(Documents.document_name == document_name)
+#         document = db.execute(statement).unique().scalar_one_or_none()
 
-        if document is None:
-            logger.warning("Document '%s' not found", document_name)
-            raise HTTPException(status_code=404, detail=f"Document '{document_name}' not found.")
+#         if document is None:
+#             logger.warning("Document '%s' not found", document_name)
+#             raise HTTPException(status_code=404, detail=f"Document '{document_name}' not found.")
 
-        logger.info("Retrieved document '%s' with id %s", document_name, document.document_id)
-        return DocumentItem(
-            document_id=document.document_id,
-            document_name=document.document_name,
-            timestamp=document.timestamp,
-            content=document.content,
-        )
-    except SQLAlchemyError as exc:
-        db.rollback()
-        logger.error("Error fetching document '%s': %s", document_name, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to fetch document.") from exc
+#         logger.info("Retrieved document '%s' with id %s", document_name, document.document_id)
+#         return DocumentItem(
+#             document_id=document.document_id,
+#             document_name=document.document_name,
+#             timestamp=document.timestamp,
+#             content=document.content,
+#         )
+#     except SQLAlchemyError as exc:
+#         db.rollback()
+#         logger.error("Error fetching document '%s': %s", document_name, exc, exc_info=True)
+#         raise HTTPException(status_code=500, detail="Failed to fetch document.") from exc

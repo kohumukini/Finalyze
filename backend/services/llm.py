@@ -51,6 +51,9 @@ def _get_groq_client() -> Groq:
         logger.info("Groq _groq_client successfully loaded")
     return _groq_client
 
+def _format_text(text: str) -> str: 
+    return text.replace("【", "[").replace("】", "]")
+
 def generate_response(messages: list[dict]) -> str:
     try: 
         client = _get_groq_client()
@@ -66,8 +69,10 @@ def generate_response(messages: list[dict]) -> str:
         reasoning_effort=GENERATOR.reasoning_effort, 
         timeout=GENERATOR.timeout
     )
+    
+    choice = _format_text(response.choices[0].message.content)
 
-    return (response.choices[0].message.content or "").strip()
+    return (choice or "").strip()
 
 def gatekeeper(query: str, history: list[Message], catalog: list[str]) -> GatekeeperDecision:
     try: 

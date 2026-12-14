@@ -18,6 +18,26 @@ Decisions made when building Finalyze, newest first. Each record contains what w
 
 * [Optional] **Result:** What was the result?
 
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
+-->
+
+## 2026-12-14 — Client-supplied chat history
+
+* **Status:** Active (Temporary)
+* **Context:** The chat endpoint accepts a conversation history parameter and forwards it to downstream models to maintain context. This history can be managed either on the client or stored on the server.
+* **Decision:** Store chat history client-side inside an array of message objects passed with each request
+* **Rejected:** Server-side session & storage
+* **Trade-offs / Cost:**
+  * **Security:** Clients can modify previous model response or inject unauthorized prompts
+  * **Payload Size:** Long conversations will increase request bandwidth over time
+
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
 -->
 
 ## 2026-12-07 — Reduce project scope: Limit MVP ingestion to 10-K reports

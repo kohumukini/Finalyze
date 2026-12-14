@@ -21,7 +21,7 @@ def _get_gemini_client() -> genai.Client:
     global _gemini_client
     if _gemini_client is None:
         if not GOOGLE_KEY:
-            logger.error("Gemini client failed to load")
+            logger.error("[GenAI Client] Gemini client failed to load")
             raise RuntimeError("GEMINI API KEY NOT FOUND\n")
 
         _gemini_client = genai.Client(
@@ -31,7 +31,7 @@ def _get_gemini_client() -> genai.Client:
                 retry_options=types.HttpRetryOptions(attempts=3), # Willing to retry 3 times
             ),
         )
-        logger.info("Gemini client successfully loaded")
+        logger.info("[GenAI Client] Gemini client successfully loaded")
     return _gemini_client
 
 def embed_chunks(texts: list[str]) -> list[list[float]]:
@@ -53,15 +53,16 @@ def embed_chunks(texts: list[str]) -> list[list[float]]:
 
         embeddings = response.embeddings
         if embeddings is None or len(embeddings) != len(batch):
-            logger.error("Embedding count mismatch for batch starting at %d", start)
+            logger.error("[Chunk Embed] Embedding count mismatch for batch starting at %d", start)
             raise RuntimeError(
                 f"Expected {len(batch)} embeddings, got {None if embeddings is None else len(embeddings)}"
             )
         for embedding in embeddings:
             if embedding.values is None or len(embedding.values) != EMBEDDING_DIMENSIONS:
-                logger.error("Embedding has wrong shape for batch starting at %d", start)
+                logger.error("[Chunk Embed] Embedding has wrong shape for batch starting at %d", start)
                 raise RuntimeError(f"Expected {EMBEDDING_DIMENSIONS}-dimension embedding")
             vectors.append(embedding.values)
+            # logger.info(f"[Chunk Embed] Chunks {start}/{len(texts)} embedded")
             
         if (len(texts) > BATCH_SIZE): 
             sleep(SLEEP_TIME)

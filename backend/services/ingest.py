@@ -8,11 +8,20 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from edgar import set_identity, use_local_storage
+from edgar import Company
+
 from ..core.config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
 from ..core.database import Chunks, Documents, SessionLocal, init_db
 from ..core.logger import configure_logging, get_logger
 from .embed import embed_chunks
 from .chunk import chunk_document, clean_markdown
+
+IDENTITY_FIRST = os.getenv("IDENTITY_FIRST")
+IDENTITY_LAST = os.getenv("IDENTITY_LAST")
+IDENTITY_EMAIL = os.getenv("IDENTITY_EMAIL")
+
+set_identity(f"{IDENTITY_FIRST} {IDENTITY_LAST} {IDENTITY_EMAIL}")
 
 logger = get_logger(__name__)
 DOCS_DIR = Path(__file__).resolve().parents[2] / "docs"
@@ -59,7 +68,7 @@ def ingest_documents(db: Session) -> int:
         
         if document: 
             document.content = document_data["text"]
-            document.metadata_ = {**(document.metadata or {}), "fingerprint": current_hash}
+            document.metadata_ = {**(document.metadata_ or {}), "fingerprint": current_hash}
             document.chunks.clear()
         else:
             document = Documents(
