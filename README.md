@@ -97,7 +97,7 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 - [x] PyTest Suite
 - [x] Render model output
 - [x] Markdown cleaner for 10-K filings (golden-master cases + invariant tests on 15 real filings)
-- [ ] Table-aware chunker
+- [x] Table-aware chunker
   - Cut only at sentence ends, block boundaries, table rows, or before headings (no mid-word cuts)
   - Repeat the table header row and prepend the section heading on split tables
   - No tiny leftover chunks
