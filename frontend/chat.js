@@ -2,6 +2,8 @@ const chatConversation = document.getElementById('chat-conversation');
 const chatForm = document.querySelector('.chat-form');
 const ragSearch = document.getElementById('rag-search');
 
+const conversationHistory = []; 
+
 const API_BASE_URL = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ? 'http://127.0.0.1:8000'           
   : 'https://finalyze-jfka.onrender.com';         
@@ -40,7 +42,10 @@ chatForm.addEventListener('submit', async (event) => {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ 
+        message: message, 
+        previous_conversation: conversationHistory.slice(-6)
+      }),
     });
 
     thinkingBubble.remove();
@@ -51,6 +56,14 @@ chatForm.addEventListener('submit', async (event) => {
       createBubble('Something went wrong generating a response. Please try again.', 'llm');
     } else {
       const data = await response.json();
+      conversationHistory.push({
+        role: 'user', 
+        content: 'message'
+      }, {
+        role: 'assistant', 
+        content: data.response.slice(0, 4000)
+      }); 
+
       createBubble(data.response, 'llm');
     }
   } catch (error) {

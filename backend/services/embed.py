@@ -62,6 +62,7 @@ def embed_chunks(texts: list[str]) -> list[list[float]]:
                 logger.error("[Chunk Embed] Embedding has wrong shape for batch starting at %d", start)
                 raise RuntimeError(f"Expected {EMBEDDING_DIMENSIONS}-dimension embedding")
             vectors.append(embedding.values)
+            # logger.info(f"[Chunk Embed] Chunks {start}/{len(texts)} embedded")
             
         if (len(texts) > BATCH_SIZE): 
             sleep(SLEEP_TIME)
