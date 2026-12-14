@@ -87,14 +87,6 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 | **Documents** | SEC 10-K filings via edgartools (Apple, Costco, T-Mobile) |
 | **Testing** | pytest (golden-master cases + invariant tests on real filings) |
 | **Deployment** | Render |
-| **Frontend** | HTML, CSS, JavaScript (static; React/TypeScript migration planned) |
-| **Backend** | Python, FastAPI, SQLAlchemy, SlowAPI (rate limiting) |
-| **Database** | PostgreSQL + pgvector |
-| **LLM** | Groq: gpt-oss-120b (answers), gpt-oss-20b (gatekeeper & query rewriting) |
-| **Embeddings** | Gemini Embedding 2 (768 dimensions) |
-| **Documents** | SEC 10-K filings via edgartools (Apple, Costco, T-Mobile) |
-| **Testing** | pytest (golden-master cases + invariant tests on real filings) |
-| **Deployment** | Render |
 
 ## Features
 
