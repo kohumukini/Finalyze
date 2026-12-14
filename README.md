@@ -34,10 +34,6 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
 
 **5. Embeddings and Tables:** Embeddings capture what a chunk is about, not which number belongs to which year. A raw markdown table and a regrouped one embed nearly identically, so tables are kept as-is. What matters for retrieval is that a chunk carries its labels, header row, and section heading. Exact figures are better served later by structured XBRL lookup alongside RAG.
 
-**4. Testing on Real Data:** Example-based tests alone missed bugs that only appeared in full SEC filings (multi-level tables, double-spaced headings, page footers). Invariant tests run across 15 real 10-Ks check properties that must always hold: no number lost or invented, no leftover noise, and cleaning twice changes nothing. When an invariant fails, the first question is whether the code or the expectation is wrong.
-
-**5. Embeddings and Tables:** Embeddings capture what a chunk is about, not which number belongs to which year. A raw markdown table and a regrouped one embed nearly identically, so tables are kept as-is. What matters for retrieval is that a chunk carries its labels, header row, and section heading. Exact figures are better served later by structured XBRL lookup alongside RAG.
-
 ## Architecture
 
 **Query path**
