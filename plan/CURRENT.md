@@ -1,12 +1,14 @@
 # Current State
 
-Snapshot from **2026-12-23**, branch `chore/agent-planning-setup` at `563b716`. Update this file whenever the focus changes or a blocker is resolved.
+Snapshot from **2026-12-23**, branch `chore/agent-planning-setup`. Application code is unchanged since `563b716`. Update this file whenever the focus changes or a blocker is resolved.
 
 ## Focus
 
-[Phase 1](ROADMAP.md): get back to a working baseline, then finish the ingestion command.
+**This branch** covers planning documents and environment setup only. No application code changes here.
 
-**In short:** the cleaner, chunker, and chat route exist, but the latest commit left ingestion and retrieval broken partway through a refactor.
+**Next up** is [Phase 1](ROADMAP.md), the working baseline: repair, then ingestion, then the first-time user experience.
+
+**In short:** the cleaner, chunker, and chat route exist, but `563b716` left ingestion and retrieval broken partway through a refactor.
 
 ## Blockers
 
@@ -20,7 +22,7 @@ Snapshot from **2026-12-23**, branch `chore/agent-planning-setup` at `563b716`. 
 
 Every valid chat request reaches `list_document_names` first, so it fails with a 502. The chat tests replace these functions with fakes, so they do not catch it.
 
-**Decision needed:** join to `documents` (one copy of the name, recommended) or restore the column (simpler queries, duplicated data).
+**Decided:** take the name from the `documents` table, so there is one copy of it. Not implemented yet. Once each chat covers one filing (Phase 1C), that filing is already loaded and its name comes with it.
 
 A database created before this change still has `document_name` as a required column, so new inserts will fail there until it is changed or reset.
 
@@ -33,16 +35,15 @@ Everything under `if __name__ == "__main__":` is commented out, which is an `Ind
 - `load_document` treats the result of `get_filings()` as one filing. It is a collection, with no `.markdown()` or `.period_of_report`; one filing must be selected first.
 - `load_document` calls `company.latest()` without its required `form` argument. Metadata should come from the selected filing anyway.
 
-### 3. The dev container does not set itself up
+### 3. The dev container needs a rebuild
 
-- It runs `uv sync --frozen`, but there is no `pyproject.toml` or `uv.lock`.
-- The database image is `postgres:latest`, which does not include pgvector, so `CREATE EXTENSION vector` will fail.
-- `.python-version` says 3.14 while the Dockerfile uses a 3.15 image.
-- `.venv` does not have pytest installed.
+The database image is now `pgvector/pgvector:0.8.7-pg18-trixie`, with port 5432 published to the host. Neither applies until the container is rebuilt, and a rebuild has not been tested. The old database was Postgres 18.4 with no tables, so there is nothing to migrate.
+
+The Dockerfile uses a Python 3.15 image while the project uses 3.14. uv manages its own 3.14, so this is untidy rather than broken.
 
 ## Tests
 
-Default `pytest` run on Python 3.14 with `requirements-dev.txt`, in a clean environment with placeholder credentials: **118 passed, 13 failed, 1 file failed to load.**
+`uv run pytest` on Python 3.14, with placeholder credentials: **118 passed, 13 failed, 1 file failed to load.**
 
 | Failing | Count | Cause |
 |---|---|---|
@@ -57,20 +58,27 @@ For the first three rows, decide whether the code or the expectation is wrong be
 ## Smaller issues
 
 - **Chat history loses the user's question.** [chat.js](../frontend/chat.js) stores the literal text `'message'` instead of the variable, so follow-up questions lack context.
-- **`GET /docs` is unprotected.** It returns the full text of every filing with no rate limit.
+- **`GET /docs` is unprotected.** It returns the full text of every filing with no rate limit. Phase 1C reduces it to a list of names.
 - **Invalid escape warning** in `chunk.py`: `TABLE_SEPARATOR_RE` needs a raw string.
 - **Dead code:** the old `chunk_doc`, commented-out functions, and a `retry` helper that no service uses.
 
 ## Next steps
 
-1. Decide where the document name lives, then fix blocker 1 and add a test that runs against a real schema.
-2. Decide on uv or requirements files, then fix the dev container.
-3. Settle the design of the ingestion command, then merge `ingest_docs` and `ingest_documents` into one flow.
-4. Work through the failing tests.
-5. Fix the chat history bug.
+To finish this branch:
 
-## Uncommitted work
+1. Rebuild the dev container, then confirm that `CREATE EXTENSION vector` works.
+2. Delete `requirements.txt` and `requirements-dev.txt`, which uv replaces.
+3. Commit, then merge into `feat/10_k_integration`.
 
-`requirements.txt` was cut down to direct dependencies. `requirements-dev.txt`, `.python-version`, `.devcontainer/`, `.claude/`, and these planning documents are new.
+Then, on `feat/10_k_integration`:
 
-`main` already contains the cleaner and chunker work from 2026-12-14. This branch adds one commit, `563b716`, and lacks some README edits made on `main`.
+1. Fix blocker 1, and add a test that runs against a real schema.
+2. Settle the open decisions for 1B in the [roadmap](ROADMAP.md#open-decisions), since they shape what ingestion stores.
+3. Merge `ingest_docs` and `ingest_documents` into one flow.
+4. Work through the failing tests, and fix the chat history bug.
+
+## Branches
+
+`main` already contains the cleaner and chunker work from 2026-12-14. This branch adds the unfinished ingestion change (`563b716`) plus planning and setup, and lacks some README edits made on `main`.
+
+**Nothing goes to `main` for now**, including the planning files. Merging would mean reconfiguring Render, which waits until the system is stable (Phase 2). Until then, work lands on `feat/10_k_integration`.

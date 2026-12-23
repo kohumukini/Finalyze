@@ -6,12 +6,22 @@ A full-stack RAG application built to ingest and parse financial documents.
 
 ## Tech Stack
 
-- Frontend: React/TypeScript (after migration) + Tailwind CSS
-- Backend: Python, FastAPI + SQLAlchemy
+- Frontend: Vite + React/TypeScript (after migration) + Tailwind CSS
+- Backend: Python (managed with uv), FastAPI + SQLAlchemy
 - Server: Postgres (Render Hosted)
 - Data Validation: Pydantic v2
 - Models: Groq, Gemini
 - Embedding Generation: Gemini-Embed
+
+## Planning Documents
+
+Read `plan/CURRENT.md` before starting work. Read the others when the task touches them.
+
+- `plan/CURRENT.md`: focus, blockers, and test status. Update it when any of these change
+- `plan/ROADMAP.md`: phases, "done when" checks, and open decisions
+- `plan/ARCHITECTURE.md`: how the system works, and the rules to preserve
+- `plan/TECH-STACK.md`: tools, versions, environment variables, and commands
+- `DECISIONS.md`: why past choices were made. Add a record when a new one is made. Only use for major decisions, and have the user review pushed records
 
 ## Code Style & Development Conventions
 

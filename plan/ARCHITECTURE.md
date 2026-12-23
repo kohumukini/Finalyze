@@ -84,6 +84,59 @@ documents                         document_chunks
 - Tables are created at startup with `create_all`, which never alters an existing table. There is no migration tool, so a schema change needs a manual change or a reset.
 - There is no vector index. Every search scans all chunks.
 
+## Planned: one filing per conversation
+
+Not built yet. This is [Phase 1C](ROADMAP.md).
+
+Today every question searches all filings. The plan is for the user to choose one 10-K first, and for the whole conversation to stay inside it:
+
+| Endpoint (proposed) | Returns |
+|---|---|
+| `GET /docs` | Names and ids of the stored filings |
+| `GET /docs/{document_id}` | One filing's metadata: summary, link, starter questions |
+| `POST /chat/{document_id}` | An answer drawn from that filing only |
+
+- **Isolation belongs in the search query.** Filter chunks by `document_id` in SQL. Asking the model to ignore other filings is not isolation.
+- **The gatekeeper gets one filing, not a catalog.** Its prompt stays the same size however many filings are stored.
+- **Comparisons go away.** Both prompts currently allow comparing two years of the same company. That needs two filings, so the wording must change. A single 10-K still shows earlier years beside the current one, so many trend questions still work.
+- **Sub-queries stay useful** for questions with several parts, but no longer for one search per document.
+- **History belongs to one filing.** Clear it when the user switches, or earlier answers carry another filing's facts into the new chat.
+- **Being stored means being available.** Filings are checked before they reach production, so no "verified" flag is needed.
+
+## Planned: document metadata
+
+Not built yet. This supports the first-time user experience in [Phase 1D](ROADMAP.md).
+
+Today the gatekeeper sees only document names, so it cannot say what a filing is, link to it, or suggest good questions. The plan is to give it the chosen filing's details, read from `documents.metadata`:
+
+| Field | Source | Used for |
+|---|---|---|
+| Title, company, fiscal year | edgartools | Naming the document properly |
+| Link to the filing | edgartools | "Can I see the original?" |
+| Summary | Gemini, once at ingestion | "What is this document?" |
+| Starter questions | Gemini, once at ingestion | "What can I ask?" and suggestions in the UI |
+
+The metadata is fixed once written. Nothing regenerates it while the app is running:
+
+```text
+fetch -> clean -> Gemini writes summary + questions -> person checks -> chunk -> embed -> store
+```
+
+The definition of a 10-K is the same for every filing, so it is shared text rather than metadata. Draft:
+
+> A 10-K is the yearly report that most U.S. public companies must file with the SEC, the U.S. markets regulator. It explains what the company does, the risks it faces, and how much money it made and spent, with audited financial statements.
+
+Questions the metadata can answer take the `direct` route. Anything needing the filing's contents still takes `rag`, so detailed claims stay cited.
+
+What has to change with it:
+
+- **Gatekeeper prompt.** The `direct` route currently forbids stating facts from documents and allows three sentences. "What is a 10-K?" must also count as in scope.
+- **Reply length.** Gatekeeper messages are capped at 500 characters in `schema.py`, and at 400 in the prompt.
+- **Fencing.** Fence the metadata once it holds model-written summaries, as `prompts.py` already notes.
+- **Links.** The backend should attach the URL from metadata, rather than the model typing it.
+- **Frontend access.** Starter questions must be available before the first message. They come from the single-filing endpoint above.
+- **Prompt size.** The metadata goes into every gatekeeper call, so keep summaries to a few sentences.
+
 ## HTTP API
 
 | Endpoint | Purpose | Rate limited |

@@ -1,17 +1,33 @@
 [project]
 name = "test-finalyze"
 version = "0.1.0"
-description = "Add your description here"
+description = "RAG application for asking questions about SEC 10-K filings"
 readme = "README.md"
 authors = [
     { name = "kohumukini", email = "kealii.ohumukini@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "edgartools==6.7.0",
+    "fastapi==0.168.4",
+    "google-genai==3.12.0",
+    "groq==1.7.0",
+    "numpy==2.5.5",
+    "pgvector==0.5.1",
+    "psycopg2-binary==2.9.13",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+    "slowapi==0.1.10",
+    "sqlalchemy==2.0.59",
+    "uvicorn==0.58.0",
+]
 
-[project.scripts]
-test-finalyze = "test_finalyze:main"
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "scipy==1.18.1",
+]
 
-[build-system]
-requires = ["uv_build>=0.14.0,<0.15.0"]
-build-backend = "uv_build"
+# An application run from the repo root, not an installable package
+[tool.uv]
+package = false

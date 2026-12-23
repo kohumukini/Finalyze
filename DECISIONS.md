@@ -24,6 +24,76 @@ Decisions made when building Finalyze, newest first. Each record contains what w
     SPLITTER
 -->
 
+## 2026-12-23 — Improve the static frontend before migrating
+
+* **Status:** Active (not implemented)
+* **Context:** The static webpage is how the application is tested and presented. Migrating first would hold back every other update until the new frontend was ready. Delaying migration till the backend is complete also limits user interactivity with proceeding versions
+* **Decision:** Update the static pages in small steps until they meet the basic requirements, then migrate
+* **Rejected:** Migrating to React/TypeScript first, Migrating to React/TypeScript after internal milestones are met 
+* **Trade-offs / Cost:** Some interface work will be done twice
+
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
+-->
+
+## 2026-12-23 — Gemini writes fixed filing metadata at ingestion
+
+* **Status:** Active (not implemented)
+* **Context:** Each filing needs a summary and starter questions. This is a demo with a small set of filings that do not change
+* **Decision:** Gemini reads each filing once, before embedding, and the result is stored. A person checks it before the filing goes into production
+* **Rejected:** Generating summaries while the app is running — adds cost and delay for content that never changes
+* **Trade-offs / Cost:** Adding a filing takes a manual check. Improving the summary prompt means running it again for each filing
+
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
+-->
+
+## 2026-12-23 — Design for people new to financial reports
+
+* **Status:** Active (not implemented)
+* **Context:** We assumed users would have a finance background. A mentor testing the app did not know what the document was, what to ask, or what a 10-K looks like and needed information before prompting
+* **Decision:** Design for a general audience. Store a summary, a link to the filing, and starter questions as document metadata, and let the gatekeeper read it to answer simple questions without retrieval
+* **Rejected:** Finance professionals as the only audience — limits who can use the project
+* **Trade-offs / Cost:** Each filing needs a summary and starter questions written and checked. The gatekeeper prompt grows with every document
+
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
+-->
+
+## 2026-12-23 — One filing per conversation
+
+* **Status:** Active (not implemented)
+* **Context:** Every question currently searches all filings, so an answer can mix sources. Ingestion of filings is decided to be manual
+* **Decision:** `GET /docs` lists the stored filings. The user picks one, and a dynamic endpoint limits the conversation scope to it
+* **Rejected:** Searching all filings at once. Also a "verified" flag, because only checked filings are stored in production
+* **Trade-offs / Cost:** Users cannot compare filings, including two years of the same company, which the prompts allow today
+
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
+-->
+
+## 2026-12-23 — Document names come from the documents table
+
+* **Status:** Active (not implemented)
+* **Context:** `document_name` was removed from `document_chunks`, but search and ingestion still depend on it
+* **Decision:** Take the name from `documents`
+* **Rejected:** Restoring the column on each chunk — simpler queries, but the same name is stored many times and can fall out of step
+* **Trade-offs / Cost:** Getting a chunk's name needs a join, or the document loaded alongside it
+
+<!--
+    DECISION 
+    RECORD
+    SPLITTER
+-->
+
 ## 2026-12-14 — Client-supplied chat history
 
 * **Status:** Active (Temporary)
