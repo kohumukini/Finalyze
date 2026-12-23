@@ -1,0 +1,97 @@
+# Tech Stack
+
+What Finalyze uses, which version, and why. Versions are from the working copy of `requirements.txt` on 2026-12-23; that file is the source of truth.
+
+## In use
+
+### Backend
+
+| Tool | Version | Role |
+|---|---|---|
+| Python | 3.14 | Language, set in `.python-version` |
+| FastAPI | 0.168.4 | HTTP API |
+| Uvicorn | 0.58.0 | Server |
+| Pydantic | 2.14.4 | Validates requests, responses, and gatekeeper output |
+| SQLAlchemy | 2.0.59 | Database access (synchronous) |
+| psycopg2-binary | 2.9.13 | Postgres driver |
+| SlowAPI | 0.1.10 | Rate limiting, counted in memory per process |
+| python-dotenv | 1.2.4 | Loads `.env` |
+| NumPy | 2.5.5 | Not imported by the app code; pinned as a direct dependency |
+
+### Data and models
+
+| Tool | Version | Role |
+|---|---|---|
+| PostgreSQL + pgvector | client 0.5.1 | Stores documents and vectors together, so no separate vector database is needed |
+| edgartools | 6.7.0 | Downloads 10-K filings from SEC as markdown |
+| Groq | SDK 1.7.0 | `openai/gpt-oss-120b` for answers, `openai/gpt-oss-20b` for the gatekeeper |
+| Gemini | SDK 3.12.0 | `gemini-embedding-2`, 768 dimensions |
+
+### Frontend
+
+Plain HTML, CSS, and JavaScript with no build step. `marked` 18.4.1 renders answers and DOMPurify 3.5.1 sanitises them; both load from a CDN.
+
+### Testing and hosting
+
+| Tool | Version | Role |
+|---|---|---|
+| pytest | 9.2.0 | Tests; those marked `live` are skipped by default |
+| SciPy | 1.18.1 | Embedding comparison in `test_sandbox.py` |
+| Render | – | Hosts the app and Postgres. The GitHub Actions deploy workflow is commented out |
+| Dev container | – | Python, Node 26, uv, and Postgres. Not working yet, see [CURRENT.md](CURRENT.md) |
+
+## Planned
+
+| Tool | Status |
+|---|---|
+| React, TypeScript, Tailwind | Planned. A Next.js 16 starter exists on `feat/react_migration`, not merged |
+| XBRL data | Planned, for exact figures |
+| uv project (`pyproject.toml`, `uv.lock`) | Expected by the dev container, not created |
+| Ruff | Editor extension only; no project config or dependency |
+
+## Chosen against
+
+| Option | Reason |
+|---|---|
+| LangChain, LlamaIndex | The project exists to learn how RAG works internally |
+| `RecursiveCharacterTextSplitter` | Splits through tables and drops section context |
+| Hugging Face embeddings | Replaced by Gemini |
+
+See [DECISIONS.md](../DECISIONS.md) for the recorded decisions.
+
+## Environment variables
+
+Set in `.env`, which is not committed.
+
+| Variable | Needed for | Default |
+|---|---|---|
+| `EXTERNAL_URL` | Everything. Postgres connection string; the app will not start without it | – |
+| `GROQ_API_KEY` | Chat | – |
+| `GEMINI_API_KEY` | Chat and ingestion | – |
+| `IDENTITY_FIRST`, `IDENTITY_LAST`, `IDENTITY_EMAIL` | Ingestion. SEC requires callers to identify themselves | – |
+| `GROQ_CHAT_MODEL` | Answer model | `openai/gpt-oss-120b` |
+| `HELPER_MODEL` | Gatekeeper model | `openai/gpt-oss-20b` |
+| `EMBEDDING_MODEL` | Embeddings; changing it means re-ingesting | `gemini-embedding-2` |
+| `DEFAULT_TEMPERATURE` | Both Groq models | `0.1` |
+| `MAX_TOKENS` | Answer length | `3000` |
+| `RATE_LIMIT` | Chat endpoint | `5/minute` |
+| `CORS_ALLOW_ORIGINS` | Allowed origins, comma-separated | `*` |
+| `SERVE_FRONTEND` | Serve `frontend/` from FastAPI | `true` |
+
+Chunk sizes, overlap, `MAX_DISTANCE`, and top-k are constants in [config.py](../backend/core/config.py), not environment variables.
+
+## External limits
+
+- **Gemini**, as noted in `embed.py`: 100 requests and 30,000 tokens per minute, 1,000 requests per day. This is why ingestion pauses between batches.
+- **Groq**: the client times out after 60 seconds for answers and 10 seconds for the gatekeeper.
+
+## Commands
+
+```bash
+pip install -r requirements-dev.txt     # install, including test tools
+uvicorn backend.app:app --reload        # run the app on port 8000
+pytest                                  # run tests, except live ones
+python -m backend.tests.seed            # download the 15 test filings from SEC
+```
+
+The seed script reads the `IDENTITY_*` variables from the shell; it does not load `.env` itself.

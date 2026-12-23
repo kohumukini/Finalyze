@@ -1,0 +1,72 @@
+{
+	"name": "Python 3 & PostgreSQL",
+	"remoteUser": "vscode",
+	"dockerComposeFile": "docker-compose.yml",
+	"service": "app",
+	"mounts": [
+		"source=claude-code-config,target=/home/vscode/.claude,type=volume", 
+		"source=${localWorkspaceFolder}/.cache/edgar,target=/home/vscode/.cache/edgar,type=bind"
+	],
+	"containerEnv": {
+		"CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+	}, 
+	"postCreateCommand": "sudo mkdir -p /home/vscode/.cache && sudo chown -R vscode:vscode /home/vscode/.claude /home/vscode/.cache",
+	"postStartCommand": "uv sync --frozen",
+	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+	"features": {
+		"ghcr.io/devcontainers/features/node:1": {
+			"version": "26"
+		},
+		"ghcr.io/devcontainers-extra/features/uv:1": {},
+		"ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+	},
+	"forwardPorts": [
+		5173,
+		5432,
+		8000
+	],
+	"portsAttributes": {
+		"5173": {
+			"label": "Vite Frontend",
+			"onAutoForward": "openBrowserOnce"
+		},
+		"8000": {
+			"label": "FastAPI Backend",
+			"onAutoForward": "notify"
+		},
+		"5432": {
+			"label": "Postgres",
+			"onAutoForward": "silent"
+		}
+	},
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-python.python",
+				"ms-python.vscode-pylance",
+				"charliermarsh.ruff",
+				"dbaeumer.vscode-eslint",
+				"esbenp.prettier-vscode",
+				"ms-ossdata.vscode-pgsql",
+				"tamasfe.even-better-toml"
+			],
+			"settings": {
+				"[python]": {
+					"editor.defaultFormatter": "charliermarsh.ruff",
+					"editor.formatOnSave": true,
+					"editor.codeActionsOnSave": {
+						"source.organizeImports": "explicit"
+					}
+				},
+				"[typescriptreact]": {
+					"editor.defaultFormatter": "esbenp.prettier-vscode",
+					"editor.formatOnSave": true
+				},
+				"[javascriptreact]": {
+					"editor.defaultFormatter": "esbenp.prettier-vscode",
+					"editor.formatOnSave": true
+				}
+			}
+		}
+	}
+}
