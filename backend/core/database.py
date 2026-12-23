@@ -63,7 +63,6 @@ class Chunks(Base):
     __tablename__ = "document_chunks"
 
     chunk_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    document_name: Mapped[str] = mapped_column(nullable=False)
     
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.document_id"))
     content: Mapped[str] = mapped_column(Text, nullable=False)
