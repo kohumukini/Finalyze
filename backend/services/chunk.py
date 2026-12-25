@@ -1,8 +1,8 @@
+import itertools
 import re
-
 from math import ceil
-from ..core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, TABLE_MAX_CHUNK_SIZE
 
+from ..core.config import OVERLAP_SIZE, PROSE_MAX_CHUNK_SIZE, TABLE_MAX_CHUNK_SIZE
 
 #region Chunker Logic
 
@@ -73,7 +73,7 @@ def _split_text(text: str, budget: int, overlap: int) -> list[str]:
     pieces.append(text[start:].strip())
     return pieces
 
-TABLE_SEPARATOR_RE = re.compile("^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+TABLE_SEPARATOR_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 def _is_table(text: str) -> bool:
     """Helper function to determine if a block is tabular or prose
@@ -210,7 +210,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
         if is_table: 
             # a trailing "...as follows:" block moves into the table prefix instead of staying in the prose chunk
             rest, _, last = buffer.rpartition("\n\n")
-            intro_txt = last if last.endswith(":") or last.endswith("**") else ""
+            intro_txt = last if last.endswith((":", "**")) else ""
             if not intro_txt:
                 rest = buffer
             if rest: 
@@ -386,7 +386,7 @@ def clean_markdown(text: str) -> str:
     blocks = re.split(BLOCK_SPLIT, text.strip("\n"))
     blocks = join_blocks(demote_headers(fix_lists(drop_noise(blocks))))
     text = blocks[0] if blocks else ""
-    for previous, block in zip(blocks, blocks[1:]):
+    for previous, block in itertools.pairwise(blocks):
         tight = previous.lstrip().startswith("- ") and block.lstrip().startswith("- ")
         text += ("\n" if tight else "\n\n") + block
     text = ESCAPED.sub(r"\1", text).replace("\xa0", " ")

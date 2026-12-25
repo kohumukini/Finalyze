@@ -1,11 +1,11 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core.config import MAX_DISTANCE, OVERALL_TOP_K
 from ..core.database import Chunks
 from ..core.logger import get_logger
 from ..core.schema import Source
-from ..core.config import MAX_DISTANCE, OVERALL_TOP_K
 from .embed import embed_chunks
-
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 logger = get_logger(__name__)
 

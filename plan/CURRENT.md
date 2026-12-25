@@ -1,12 +1,10 @@
 # Current State
 
-Snapshot from **2026-12-23**, branch `chore/agent-planning-setup`. Application code is unchanged since `563b716`. Update this file whenever the focus changes or a blocker is resolved.
+Snapshot from **2026-12-23**, branch `feat/10_k_integration`. Application code is unchanged since `563b716`. Update this file whenever the focus changes or a blocker is resolved.
 
 ## Focus
 
-**This branch** covers planning documents and environment setup only. No application code changes here.
-
-**Next up** is [Phase 1](ROADMAP.md), the working baseline: repair, then ingestion, then the first-time user experience.
+Planning and setup are finished and merged into this branch. **Next up** is [Phase 1A and 1B](ROADMAP.md): repair, then ingestion.
 
 **In short:** the cleaner, chunker, and chat route exist, but `563b716` left ingestion and retrieval broken partway through a refactor.
 
@@ -35,11 +33,14 @@ Everything under `if __name__ == "__main__":` is commented out, which is an `Ind
 - `load_document` treats the result of `get_filings()` as one filing. It is a collection, with no `.markdown()` or `.period_of_report`; one filing must be selected first.
 - `load_document` calls `company.latest()` without its required `form` argument. Metadata should come from the selected filing anyway.
 
-### 3. The dev container needs a rebuild
+### 3. No local database with pgvector yet
 
-The database image is now `pgvector/pgvector:0.8.7-pg18-trixie`, with port 5432 published to the host. Neither applies until the container is rebuilt, and a rebuild has not been tested. The old database was Postgres 18.4 with no tables, so there is nothing to migrate.
+- **The container still runs the old image.** `docker-compose.yml` names `pgvector/pgvector:0.8.7-pg18-trixie`, but it has not been rebuilt, so `CREATE EXTENSION vector` fails. The old database had no tables, so there is nothing to migrate.
+- **`EXTERNAL_URL` in `.env` points at the production database on Render.** Starting the app creates any missing tables there, and ingestion would write there.
 
-The Dockerfile uses a Python 3.15 image while the project uses 3.14. uv manages its own 3.14, so this is untidy rather than broken.
+**Do not start the app or run ingestion until both are changed.** The rebuild is deliberately waiting for the ingestion code. The local address is `postgresql://postgres:postgres@localhost:5432/postgres`.
+
+The default `pytest` run does not touch the database, so it is safe before then. It does call the real Gemini API once if `.env` has a key (`test_embeds`).
 
 ## Tests
 
@@ -64,21 +65,15 @@ For the first three rows, decide whether the code or the expectation is wrong be
 
 ## Next steps
 
-To finish this branch:
-
-1. Rebuild the dev container, then confirm that `CREATE EXTENSION vector` works.
-2. Delete `requirements.txt` and `requirements-dev.txt`, which uv replaces.
-3. Commit, then merge into `feat/10_k_integration`.
-
-Then, on `feat/10_k_integration`:
-
-1. Fix blocker 1, and add a test that runs against a real schema.
+1. Fix blocker 1.
 2. Settle the open decisions for 1B in the [roadmap](ROADMAP.md#open-decisions), since they shape what ingestion stores.
-3. Merge `ingest_docs` and `ingest_documents` into one flow.
-4. Work through the failing tests, and fix the chat history bug.
+3. Merge `ingest_docs` and `ingest_documents` into one flow, with offline tests.
+4. Rebuild the dev container, point `EXTERNAL_URL` at the local database, and confirm `CREATE EXTENSION vector` works.
+5. Run ingestion for real against the local database, and add a test that uses a real schema.
+6. Work through the remaining failing tests, and fix the chat history bug.
 
 ## Branches
 
-`main` already contains the cleaner and chunker work from 2026-12-14. This branch adds the unfinished ingestion change (`563b716`) plus planning and setup, and lacks some README edits made on `main`.
+`main` already contains the cleaner and chunker work from 2026-12-14. This branch adds the unfinished ingestion change (`563b716`) plus the planning and setup work, and lacks some README edits made on `main`.
 
 **Nothing goes to `main` for now**, including the planning files. Merging would mean reconfiguring Render, which waits until the system is stable (Phase 2). Until then, work lands on `feat/10_k_integration`.

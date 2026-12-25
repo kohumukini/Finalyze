@@ -1,9 +1,8 @@
 import re
 
-from ..core.schema import Source, Message
-
-from .llm import generate_response as generate_llm_response
+from ..core.schema import Message, Source
 from ..core.utils.helper import fence
+from .llm import generate_response as generate_llm_response
 from .prompts import CHAT_SYSTEM_PROMPT
 
 # Matches "[3]" and "[2, 5]"

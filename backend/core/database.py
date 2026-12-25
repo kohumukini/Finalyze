@@ -2,19 +2,24 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Text, create_engine, func, ForeignKey, text
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, relationship
-
 from pgvector.sqlalchemy import VECTOR
+from sqlalchemy import ForeignKey, Text, create_engine, func, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
 
-from .logger import get_logger, configure_logging
+from .logger import configure_logging, get_logger
 
 configure_logging()
 logger = get_logger(__name__)
 
 try:
-    from dotenv import load_dotenv
+    from dotenv import load_dotenv  # type: ignore
 except ImportError:  # pragma: no cover - optional dependency in local dev
     def load_dotenv(*args, **kwargs):
         return False
@@ -56,7 +61,7 @@ class Documents(Base):
     content: Mapped[str] = mapped_column(Text)
     metadata_: Mapped[dict] = mapped_column("metadata", metadata_column_type, default = dict)
     
-    chunks: Mapped[list["Chunks"]] = relationship("Chunks", back_populates="document", cascade="all, delete-orphan")
+    chunks: Mapped[list[Chunks]] = relationship("Chunks", back_populates="document", cascade="all, delete-orphan")
 
 
 class Chunks(Base):
@@ -69,7 +74,7 @@ class Chunks(Base):
     
     embedding: Mapped[list[float]] = mapped_column(VECTOR(EMBEDDING_DIMENSIONS), nullable=False)
     
-    document: Mapped["Documents"] = relationship("Documents", back_populates="chunks")
+    document: Mapped[Documents] = relationship("Documents", back_populates="chunks")
 
 
 def init_db():
