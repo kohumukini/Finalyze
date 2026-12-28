@@ -1,7 +1,16 @@
-from datetime import datetime
-from typing import Literal, Annotated
+from datetime import date, datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter, StringConstraints, AfterValidator, ConfigDict
+from pydantic import (
+    AfterValidator,
+    AliasPath,
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    StringConstraints,
+    TypeAdapter,
+)
 
 from .utils.validators import dedupe_strings
 
@@ -15,6 +24,12 @@ TrimmedShortStr = Annotated[
     )
 ]
 
+# Longer than TrimmedShortStr so a direct reply can list every section of a filing
+TrimmedLongStr = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)
+]
+
 # 0-3 extra search queries (main_query is the 4th). Order of checks: each item is stripped and must be
 # non-empty -> repeats are dropped (case-insensitive) -> the list is length-checked (max 3).
 # Wrong types fail validation.
@@ -24,13 +39,45 @@ UniqueCleanList = Annotated[
     Field(max_length=3)
 ]
 
-# A stored document as returned by the /docs endpoints (list and get by name).
-# TODO - Consider refactoring the metadata structure
+# A stored filing as returned by GET /docs. The full text is left out: it is large and the page does not use it.
+# ticker / filing_url: None for rows stored before ingestion saved filing details.
 class DocumentItem(BaseModel):
     document_id: int
     document_name: str
     timestamp: datetime | None = None
-    content: str
+    ticker: str | None = None
+    filing_url: HttpUrl | None = None
+
+# One PART of a filing and its Items, in filing order. Built from the headings during ingestion.
+# item_count is stored because models miscount lists.
+class OutlinePart(BaseModel):
+    part: str
+    item_count: int
+    items: list[str]
+
+# Contents of documents.metadata (JSONB). Validated by ingestion before it is stored.
+# fingerprint: SHA-256 of the chunks and embedding settings, used to skip unchanged filings.
+# company to filing_url come from the hand-checked .json file beside each filing in docs/.
+# period_of_report: last day of the fiscal year. filing_url: the report itself, not SEC's index page.
+class DocumentMetadata(BaseModel):
+    document_name: str = Field(min_length=1)
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    company: str = Field(min_length=1)
+    ticker: str = Field(min_length=1)
+    period_of_report: date
+    filing_date: date
+    filing_url: HttpUrl
+    outline: list[OutlinePart] = Field(min_length=1)
+
+# What the gatekeeper sees of each stored filing. Fields not listed here, such as the fingerprint
+# and the link, never reach the model. Optional because older rows only have a name.
+class CatalogEntry(BaseModel):
+    document_name: str
+    company: str | None = None
+    ticker: str | None = None
+    period_of_report: date | None = None
+    filing_date: date | None = None
+    outline: list[OutlinePart] | None = None
 
 # Stores chat message data. 
 # For storing 1 message earlier for chat history
@@ -57,8 +104,8 @@ class Source(BaseModel):
     # Maps with chunk_id
     id: int = Field(validation_alias="chunk_id")
     
-    # No need for mapping
-    document_name: str
+    # Maps with chunk.document.document_name
+    document_name: str = Field(validation_alias=AliasPath("document", "document_name"))
     section: str | None = None
     
     # Maps with content
@@ -79,11 +126,12 @@ class Refuse(BaseModel):
     route: Literal['refuse']
     message: TrimmedShortStr
 
-# GATEKEEPER OUTPUT (LLM JSON, not HTTP) - no retrieval needed: a greeting or a "what can you do" question.
+# GATEKEEPER OUTPUT (LLM JSON, not HTTP) - no retrieval needed: a greeting, a "what can you do" question,
+# or a question about a filing's details or sections, which the catalog answers.
 # `message` is the gatekeeper's own reply, shown to the user as-is. Sent back with route="direct".
 class Direct(BaseModel):
     route: Literal['direct']
-    message: TrimmedShortStr
+    message: TrimmedLongStr
 
 # GATEKEEPER OUTPUT (LLM JSON, not HTTP) - the question needs the documents, so retrieval runs.
 # main_query: the user's question rewritten to stand alone. sub_queries: 0-3 extra searches ([] when not needed).

@@ -213,6 +213,24 @@ main {
     margin-top: auto;
 }
 
+.chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+    margin-bottom: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--muted-border);
+}
+
+/* The heading's line and spacing move to the row, so they span both sides */
+.rag-panel .chat-header h3,
+.rag-panel .chat-header p {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
 .chat-conversation {
     flex-grow: 1;
     overflow-y: auto;

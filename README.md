@@ -103,7 +103,8 @@ The primary goal was to design, develop, and deploy a fully functional RAG syste
   - Cut only at sentence ends, block boundaries, table rows, or before headings (no mid-word cuts)
   - Repeat the table header row and prepend the section heading on split tables
   - No tiny leftover chunks
-- [x] Build document ingestion pipeline (edgartools → clean → chunk → embed → store, as one command)
+- [ ] Build document ingestion pipeline (edgartools → clean → chunk → embed → store, as one command)
+- [ ] First-time user experience: explain what a 10-K is, summarize each filing, suggest questions, and link to the original
 - [ ] Merge to `main` and re-ingest (planned alongside the database reset)
 - [ ] XBRL lookup for exact financial figures
-- [ ] Migrate to React/TypeScript/Tailwind for frontend & adjust UI view
+- [ ] Migrate to Vite/React/TypeScript/Tailwind for frontend & adjust UI view

@@ -1,8 +1,8 @@
+import itertools
 import re
-
 from math import ceil
-from ..core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, TABLE_MAX_CHUNK_SIZE
 
+from ..core.config import OVERLAP_SIZE, PROSE_MAX_CHUNK_SIZE, TABLE_HARD_CAP, TABLE_SOFT_CAP
 
 #region Chunker Logic
 
@@ -73,7 +73,7 @@ def _split_text(text: str, budget: int, overlap: int) -> list[str]:
     pieces.append(text[start:].strip())
     return pieces
 
-TABLE_SEPARATOR_RE = re.compile("^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
+TABLE_SEPARATOR_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 def _is_table(text: str) -> bool:
     """Helper function to determine if a block is tabular or prose
@@ -92,6 +92,23 @@ def _is_table(text: str) -> bool:
     )
     
     return is_table
+
+def _is_heading(block: str) -> bool:
+    """A single line that titles the text after it: markdown, fully bold, or a short plain title."""
+    if "\n" in block:
+        return False
+    # bold risk-factor headings are whole sentences, so only plain titles get a length limit
+    if block.startswith("#") or (block.startswith("**") and block.endswith("**") and block.count("**") == 2):
+        return True
+    return len(block) <= 100 and block[:1].isupper() and block[-1] not in ".!?:;,|" and not re.search(r"\d", block)
+
+def _pop_headings(buffer: str) -> tuple[str, str]:
+    """Split the trailing headings off a buffer, returning (rest, headings)."""
+    parts = buffer.split("\n\n") if buffer else []
+    i = len(parts)
+    while i and _is_heading(parts[i - 1]):
+        i -= 1
+    return "\n\n".join(parts[:i]), "\n\n".join(parts[i:])
 #endregion
 
 def _backtrack_to_word_boundary(text, start, min_start):
@@ -103,40 +120,7 @@ SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
 PART_EXTRACT = re.compile(r"(?m)^#\s*(PART\s+[IVX]+)\b")
 ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
 
-def chunk_doc(text):
-    chunks = []
-    start = 0
-
-    sentence_pattern = r'[.!?]["\']?(?=\s|$)'
-
-    while start < len(text):
-        if len(text) - start <= PROSE_MAX_CHUNK_SIZE:
-            chunks.append(text[start:].strip())
-            break
-
-        end = start + PROSE_MAX_CHUNK_SIZE
-        chunk = text[start:end]
-        sentence_ends = list(re.finditer(sentence_pattern, chunk))
-
-        if sentence_ends:
-            split_index = start + sentence_ends[-1].end()
-            overlap_start = start + sentence_ends[-2].end() if len(sentence_ends) >= 2 else split_index
-            overlap_length = split_index - overlap_start
-
-            if overlap_length > OVERLAP_SIZE:
-                desired_start = split_index - OVERLAP_SIZE
-                desired_start = max(desired_start, overlap_start)
-                overlap_start = _backtrack_to_word_boundary(text, desired_start, overlap_start)
-
-            chunks.append(text[start:split_index].strip())
-            start = overlap_start
-        else:
-            chunks.append(text[start:end].strip())
-            start = end
-    return chunks
-
-
-def split_tables(text, breadcrumb, target_chars, max_chars, intro_txt=""):
+def split_tables(text, breadcrumb, soft_cap, hard_cap, intro_txt=""):
     lines = [s for line in text.splitlines() if (s := line.strip())]
     
     if not lines:
@@ -151,7 +135,7 @@ def split_tables(text, breadcrumb, target_chars, max_chars, intro_txt=""):
     for row in rows:
         cost = len(row) + 1
         
-        if cur and cur_len + cost > target_chars and cur_len + remaining > max_chars:
+        if cur and cur_len + cost > soft_cap and cur_len + remaining > hard_cap:
             chunks.append(_format_table_slice(prefix, breadcrumb, cur))
             prefix = _build_table_prefix(header, intro_txt, len(chunks) + 1)
             cur, cur_len = [], len(prefix)
@@ -182,7 +166,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
     
     current_item = ""
     buffer = ""
-    breadcrumb = f"[{current_part}]" if current_part else ""
+    breadcrumb = f"**[{current_part}]**" if current_part else ""
     
     for block in blocks: 
         block = block.strip()
@@ -201,7 +185,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
 
             
         breadcrumb_parts = [p for p in (current_part, current_item) if p]
-        breadcrumb = f"[{" | ".join(breadcrumb_parts)}]" if breadcrumb_parts else ""
+        breadcrumb = f"**[{" | ".join(breadcrumb_parts)}]**" if breadcrumb_parts else ""
         
         is_table = _is_table(block)
         
@@ -210,17 +194,25 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
         if is_table: 
             # a trailing "...as follows:" block moves into the table prefix instead of staying in the prose chunk
             rest, _, last = buffer.rpartition("\n\n")
-            intro_txt = last if last.endswith(":") or last.endswith("**") else ""
+            intro_txt = last if last.endswith((":", "**")) else ""
             if not intro_txt:
                 rest = buffer
             if rest: 
                 chunks.append(_flush(rest, breadcrumb))
             buffer = ""
                 
-            table_budget = TABLE_MAX_CHUNK_SIZE - len(breadcrumb) - 2
-            table_chunks = split_tables(block, breadcrumb, table_budget, budget, intro_txt)
+            label_len = len(breadcrumb) + 2
+            table_chunks = split_tables(
+                block, breadcrumb, TABLE_SOFT_CAP - label_len, TABLE_HARD_CAP - label_len, intro_txt
+            )
             chunks.extend(table_chunks)
             continue
+        
+        # a heading must not end a prose chunk, so it moves on with the block it introduces
+        if buffer and len(buffer) + len(block) + 2 > budget: 
+            buffer, headings = _pop_headings(buffer)
+            if headings:
+                block = f"{headings}\n\n{block}"
         
         if len(block) > budget: 
             if buffer:
@@ -247,6 +239,7 @@ def chunk_document(text: str) -> list[str]:
     sections = re.split(SECTION_PART, text)[1:4]
     for section in sections: 
         part = PART_EXTRACT.search(section)
+        assert part is not None
         section_chunks = chunk_section(section, part.group(1))
         chunks.extend(section_chunks)
         
@@ -386,7 +379,7 @@ def clean_markdown(text: str) -> str:
     blocks = re.split(BLOCK_SPLIT, text.strip("\n"))
     blocks = join_blocks(demote_headers(fix_lists(drop_noise(blocks))))
     text = blocks[0] if blocks else ""
-    for previous, block in zip(blocks, blocks[1:]):
+    for previous, block in itertools.pairwise(blocks):
         tight = previous.lstrip().startswith("- ") and block.lstrip().startswith("- ")
         text += ("\n" if tight else "\n\n") + block
     text = ESCAPED.sub(r"\1", text).replace("\xa0", " ")

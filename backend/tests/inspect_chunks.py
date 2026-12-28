@@ -18,7 +18,7 @@ show = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 
 def body(chunk):
     """Chunk without its [PART | Item] label line, which is not in the source text."""
-    return re.sub(r"^\[[^\]\n]*\]\n\n", "", chunk)
+    return re.sub(r"^\*\*\[[^\]\n]*\]\*\*\n\n", "", chunk)
 
 
 def locate(text, chunks):

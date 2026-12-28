@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from types import SimpleNamespace
 
-from backend.core.schema import RAG, Direct, Message, Refuse
+from backend.core.schema import RAG, CatalogEntry, Direct, Message, Refuse
 from backend.services import llm
 
 class FakeGroq: 
@@ -34,10 +34,10 @@ def fake_groq(monkeypatch):
     
     return install
 
-CATALOG = ["catan.txt", "clue.txt"]
+CATALOG = [CatalogEntry(document_name="catan.txt", ticker="CTN"), CatalogEntry(document_name="clue.txt")]
 
 
-def _ask(query: str = "how do I set up catan?", history: list[Message] | None = None, catalog: list[str] = CATALOG):
+def _ask(query: str = "how do I set up catan?", history: list[Message] | None = None, catalog: list[CatalogEntry] = CATALOG):
     return llm.gatekeeper(query, history=history or [], catalog=catalog)
 
 
@@ -94,7 +94,7 @@ def test_user_turn_has_catalog_and_fenced_query(fake_groq):
 
     user_turn = fake.calls[0]["messages"][-1]
     assert user_turn["role"] == "user"
-    assert "- catan.txt\n- clue.txt" in user_turn["content"]
+    assert '{"document_name":"catan.txt","ticker":"CTN"}\n{"document_name":"clue.txt"}' in user_turn["content"]
 
     nonce = re.search(r'<start_user_message id="([^"]+)" />', user_turn["content"]).group(1)
     assert user_turn["content"].endswith(f'what about clue?\n<end_user_message id="{nonce}" />')
@@ -108,3 +108,20 @@ def test_uses_gatekeeper_profile_and_json_mode(fake_groq):
     assert sent["model"] == llm.GATEKEEPER.model
     assert sent["max_tokens"] == llm.GATEKEEPER.max_tokens
     assert sent["response_format"] == {"type": "json_object"}
+
+
+SUGGESTS = "Sales rose [1].\n\n**You could also ask:** *How many warehouses are there?*"
+
+@pytest.mark.parametrize(("query", "last", "expected"), [
+    ("Can you answer that?", SUGGESTS, "How many warehouses are there?"),
+    ("yes", SUGGESTS, "How many warehouses are there?"),
+    ("Yes, please answer that question", SUGGESTS, "How many warehouses are there?"),
+    ("What about the year before?", SUGGESTS, "What about the year before?"),  # its own question
+    ("Can you answer that in one sentence?", SUGGESTS, "Can you answer that in one sentence?"),
+    ("yes", "Sales rose [1].", "yes"),                                         # nothing was suggested
+])
+def test_accepting_a_suggestion_asks_it(fake_groq, query, last, expected):
+    fake = fake_groq(json.dumps({"route": "direct", "message": "hi"}))
+    _ask(query, history=[Message(role="user", content="sales?"), Message(role="assistant", content=last)])
+
+    assert f"/>\n{expected}\n<end_user_message" in fake.calls[0]["messages"][-1]["content"]

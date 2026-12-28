@@ -1,3 +1,5 @@
+import re
+
 from groq import Groq
 
 from typing import Literal
@@ -5,7 +7,7 @@ from typing import Literal
 from .prompts import GATEKEEPER_SYSTEM_PROMPT
 from ..core.config import DEFAULT_TEMPERATURE, GROQ_API_KEY, GROQ_GATEKEEPER_MODEL, GROQ_MODEL, MAX_TOKENS
 from ..core.logger import get_logger
-from ..core.schema import GatekeeperDecision, Message, gatekeeper_adapter
+from ..core.schema import CatalogEntry, GatekeeperDecision, Message, gatekeeper_adapter
 from ..core.utils.helper import fence
 
 from dataclasses import dataclass
@@ -28,7 +30,7 @@ GENERATOR = ModelProfile(
 
 GATEKEEPER = ModelProfile(
     GROQ_GATEKEEPER_MODEL,
-    max_tokens=1000,
+    max_tokens=2000,  # room to list every section of a filing
     temperature=DEFAULT_TEMPERATURE, 
     reasoning_effort="low", 
     timeout=10.0
@@ -54,7 +56,7 @@ def _get_groq_client() -> Groq:
 def _format_text(text: str) -> str: 
     return text.replace("【", "[").replace("】", "]")
 
-def generate_response(messages: list[dict]) -> str:
+def generate_response(messages: list[dict[str, str]]) -> str:
     try: 
         client = _get_groq_client()
     except Exception as e: 
@@ -74,7 +76,25 @@ def generate_response(messages: list[dict]) -> str:
 
     return (choice or "").strip()
 
-def gatekeeper(query: str, history: list[Message], catalog: list[str]) -> GatekeeperDecision:
+# Both prompts ask for suggestions in this wording; keep them in sync
+_SUGGESTION = re.compile(r"You could also ask:[\s*_]*(.+)")
+# Replies that only accept the suggestion. The small model kept reading them as the previous question.
+# shortcut: fixed English phrases, replace once suggestions are clickable
+_ACCEPTS = re.compile(
+    r"(?:yes|yeah|yep|sure|ok|okay|go ahead)?[\s,]*(?:please)?[\s,]*"
+    r"(?:(?:can|could|would|will) you (?:please )?)?(?:(?:answer|tell me) (?:that|this|it)(?: one| question)?|that one)?"
+    r"(?: please)?[\s.!?]*",
+    re.IGNORECASE,
+)
+
+def _resolve_reply(query: str, history: list[Message]) -> str:
+    """Swap a reply such as "can you answer that?" for the question the last answer suggested."""
+    if history and history[-1].role == "assistant" and _ACCEPTS.fullmatch(query.strip()):
+        if found := _SUGGESTION.findall(history[-1].content):
+            return found[-1].strip(" *_")
+    return query
+
+def gatekeeper(query: str, history: list[Message], catalog: list[CatalogEntry]) -> GatekeeperDecision:
     try: 
         client = _get_groq_client()
     except Exception as e: 
@@ -86,8 +106,8 @@ def gatekeeper(query: str, history: list[Message], catalog: list[str]) -> Gateke
     if not catalog:
         raise RuntimeError("Gatekeeper catalog is empty; ingest documents first")
 
-    # The catalog comes from our own DB, so only the user's text is fenced
-    catalog_text = "\n".join(f"- {name}" for name in catalog)
+    catalog_text = "\n".join(entry.model_dump_json(exclude_none=True) for entry in catalog)
+    query = _resolve_reply(query, history)
     response = client.chat.completions.create(
         model=GATEKEEPER.model,
         messages=[

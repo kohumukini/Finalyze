@@ -12,16 +12,19 @@ router = APIRouter(prefix="/docs", tags=["documents"])
 
 
 @router.get("", response_model=list[DocumentItem])
-def list_documents(db: Session = Depends(get_db_session)) -> list[str]:
+def list_documents(db: Session = Depends(get_db_session)) -> list[DocumentItem]:
     try:
-        stmt = select(Documents)
-        result = db.execute(stmt).scalars().all()
+        stmt = select(
+            Documents.document_id, Documents.document_name, Documents.timestamp, Documents.metadata_
+        ).order_by(Documents.document_name)
+        result = db.execute(stmt).all()
         documents = [
             DocumentItem(
                 document_id=document.document_id,
                 document_name=document.document_name,
                 timestamp=document.timestamp,
-                content=document.content,
+                ticker=document.metadata_.get("ticker"),
+                filing_url=document.metadata_.get("filing_url"),
             )
             for document in result
         ]
