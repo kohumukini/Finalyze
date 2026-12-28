@@ -1,14 +1,10 @@
-import os
-import sys
-import pytest
-import subprocess
 import argparse
-
 from pathlib import Path
 
-from backend.services import ingest
-
+import pytest
 from edgar import CompanyNotFoundError
+
+from backend.services import ingest
 
 target_dir = Path(__file__).resolve().parents[2]
 
@@ -170,4 +166,16 @@ def test_ingest_unchanged_refreshes_metadata_without_embedding(monkeypatch):
 
 def test_docs_have_valid_filing_details():
     for document in ingest.load_documents():
-        ingest.DocumentMetadata(**document["metadata"], document_name=document["filename"], fingerprint="0" * 64)
+        outline = ingest._extract_outline(ingest.clean_markdown(document["text"]))
+        ingest.DocumentMetadata(
+            **document["metadata"], document_name=document["filename"], fingerprint="0" * 64, outline=outline
+        )
+        assert [p.part for p in outline] == ["PART I", "PART II", "PART III", "PART IV"]
+
+def test_extract_outline():
+    text = "# PART I\n\n### Item 1—Business\n\nSee Item 7.\n\n### Other\n\n### Item 1A—Risk Factors\n\n# PART II\n\n### Item 5—Market"
+
+    assert [p.model_dump() for p in ingest._extract_outline(text)] == [
+        {"part": "PART I", "item_count": 2, "items": ["Item 1—Business", "Item 1A—Risk Factors"]},
+        {"part": "PART II", "item_count": 1, "items": ["Item 5—Market"]},
+    ]

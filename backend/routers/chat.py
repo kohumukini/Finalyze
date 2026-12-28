@@ -7,9 +7,9 @@ from ..core.config import RATE_LIMIT
 from ..core.database import get_db_session
 from ..core.logger import get_logger
 from ..core.schema import ChatRequest, ChatResponse
-from ..services.response_generator import cited_sources, generate_response
-from ..services.search import retrieve_sources, list_catalog
 from ..services.llm import gatekeeper
+from ..services.response_generator import cited_sources, generate_response
+from ..services.search import list_catalog, retrieve_sources
 
 logger = get_logger(__name__)
 
@@ -31,6 +31,8 @@ def chat(request: Request, payload: ChatRequest, db: Session = Depends(get_db_se
         if decision.route != "rag": 
             return ChatResponse(response=decision.message, route=decision.route)
         
+        # The rewrite decides what is searched, so log it to trace a bad answer
+        logger.info("Rewritten question: %r, extra searches: %r", decision.main_query, decision.sub_queries)
         sources = retrieve_sources([decision.main_query, *decision.sub_queries], db)
         if not sources: 
             return ChatResponse(
@@ -39,7 +41,7 @@ def chat(request: Request, payload: ChatRequest, db: Session = Depends(get_db_se
                 sources=[]
             )
         
-        assistant_response_text = generate_response(sources, payload.previous_conversation, user_message)
+        assistant_response_text = generate_response(sources, payload.previous_conversation, user_message, decision.main_query)
         logger.info("Groq chat completed successfully")
     except Exception as exc:
         logger.error("[Chat Response] Chat pipeline failed: %s", exc, exc_info=True)

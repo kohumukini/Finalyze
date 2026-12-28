@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from ..core.config import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL
 from ..core.database import Chunks, Documents, SessionLocal, init_db
 from ..core.logger import configure_logging, get_logger
-from ..core.schema import DocumentMetadata
-from .chunk import chunk_document, clean_markdown
+from ..core.schema import DocumentMetadata, OutlinePart
+from .chunk import ITEMS_RE, PART_EXTRACT, chunk_document, clean_markdown
 from .embed import embed_chunks
 
 IDENTITY_FIRST = os.getenv("IDENTITY_FIRST")
@@ -29,6 +29,17 @@ DOCS_DIR = Path(__file__).resolve().parents[2] / "docs"
 def _document_fingerprint(chunks: list[str], embedding_model: str, chunk_dimensions: int) -> str:
     payload = json.dumps([chunks, embedding_model, chunk_dimensions])
     return hashlib.sha256(payload.encode()).hexdigest()
+
+def _extract_outline(cleaned: str) -> list[OutlinePart]:
+    """List each PART and the titles of its Items, using the chunker's own heading patterns."""
+    outline: list[OutlinePart] = []
+    for line in cleaned.splitlines():
+        if part := PART_EXTRACT.match(line):
+            outline.append(OutlinePart(part=part.group(1), item_count=0, items=[]))
+        elif outline and ITEMS_RE.match(line):
+            outline[-1].items.append(line.lstrip("# ").strip())
+            outline[-1].item_count += 1
+    return outline
 
 def load_documents(): 
     documents = []
@@ -99,7 +110,8 @@ def ingest_documents(db: Session) -> int:
     ingested_chunks = 0
     for document_data in load_documents():
         text = document_data['text']
-        chunks = [c for c in chunk_document(clean_markdown(text)) if c]
+        cleaned = clean_markdown(text)
+        chunks = [c for c in chunk_document(cleaned) if c]
         
         if not chunks: 
             raise ValueError("Chunking produced an empty list; document may be blank or unreadable")
@@ -115,7 +127,8 @@ def ingest_documents(db: Session) -> int:
         metadata = DocumentMetadata(
             **document_data["metadata"],
             document_name=document_data["filename"],
-            fingerprint=current_hash
+            fingerprint=current_hash,
+            outline=_extract_outline(cleaned)
         ).model_dump(mode="json")
         
         # Same text: refresh the details without embedding again

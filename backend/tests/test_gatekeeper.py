@@ -108,3 +108,20 @@ def test_uses_gatekeeper_profile_and_json_mode(fake_groq):
     assert sent["model"] == llm.GATEKEEPER.model
     assert sent["max_tokens"] == llm.GATEKEEPER.max_tokens
     assert sent["response_format"] == {"type": "json_object"}
+
+
+SUGGESTS = "Sales rose [1].\n\n**You could also ask:** *How many warehouses are there?*"
+
+@pytest.mark.parametrize(("query", "last", "expected"), [
+    ("Can you answer that?", SUGGESTS, "How many warehouses are there?"),
+    ("yes", SUGGESTS, "How many warehouses are there?"),
+    ("Yes, please answer that question", SUGGESTS, "How many warehouses are there?"),
+    ("What about the year before?", SUGGESTS, "What about the year before?"),  # its own question
+    ("Can you answer that in one sentence?", SUGGESTS, "Can you answer that in one sentence?"),
+    ("yes", "Sales rose [1].", "yes"),                                         # nothing was suggested
+])
+def test_accepting_a_suggestion_asks_it(fake_groq, query, last, expected):
+    fake = fake_groq(json.dumps({"route": "direct", "message": "hi"}))
+    _ask(query, history=[Message(role="user", content="sales?"), Message(role="assistant", content=last)])
+
+    assert f"/>\n{expected}\n<end_user_message" in fake.calls[0]["messages"][-1]["content"]

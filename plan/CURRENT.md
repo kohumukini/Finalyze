@@ -35,7 +35,7 @@ The default `pytest` run does not touch the database, so it is safe before then.
 
 ## Tests
 
-`pytest` on Python 3.14, without `test_sandbox.py`: **141 passed, 7 failed, 1 skipped.** The 6 `live` tests are deselected by default.
+`pytest` on Python 3.14, without `test_sandbox.py`: **155 passed, 7 failed, 1 skipped.** The 6 `live` tests are deselected by default.
 
 | Failing | Count | Cause |
 |---|---|---|
@@ -49,6 +49,11 @@ The default `pytest` run does not touch the database, so it is safe before then.
 - **`GET /docs` is unprotected.** It has no rate limit. It now returns only names, tickers, and SEC links, not the filings' text.
 - **Invalid escape warning** in `chunk.py`: `TABLE_SEPARATOR_RE` needs a raw string.
 - **Dead code:** the old `chunk_doc`, commented-out functions, and a `retry` helper that no service uses.
+
+## Decided, not built yet
+
+- **Starter questions:** 5-10 per filing, stored in `documents.metadata` and checked by hand. The page shows a random few until the user's first message, then none.
+- **Later:** make the question suggested at the end of an answer clickable.
 
 ## Next steps
 

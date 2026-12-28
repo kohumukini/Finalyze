@@ -42,8 +42,8 @@ def mock_chat(monkeypatch):
             maybe_fail("retrieve")
             return sources[:top_k]
 
-        def fake_generate_response(sources, history, question):
-            calls["generate"].append((sources, history, question))
+        def fake_generate_response(sources, history, question, main_query):
+            calls["generate"].append((sources, history, question, main_query))
             maybe_fail("generate")
             return answer
 
@@ -62,7 +62,7 @@ def test_rag(client, mock_chat):
     response = client.post("/chat/model", json={ "message": "how?" })
     assert response.status_code == 200
     assert [s["id"] for s in response.json()["sources"]] == [1]
-    assert calls["retrieve"] == [["catan setup"]] and calls["generate"][0][2] == "how?"
+    assert calls["retrieve"] == [["catan setup"]] and calls["generate"][0][2:] == ("how?", "catan setup")
     
     
 @pytest.mark.parametrize("model", [Refuse, Direct])

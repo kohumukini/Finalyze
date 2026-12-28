@@ -41,17 +41,17 @@ The RAG pipeline is written by hand on purpose. There is no LangChain or LlamaIn
 ## Query path
 
 1. **Validate.** `ChatRequest` limits the message to 1,000 characters and history to 10 messages. Only `user` and `assistant` roles are accepted, so a forged `system` message gets a 422.
-2. **Gatekeeper** (`gpt-oss-20b`). Sees each filing's name, company, ticker, fiscal year end, and filing date, plus the last 4 history messages, and the question. Returns one of three routes as JSON:
+2. **Gatekeeper** (`gpt-oss-20b`). Sees each filing's name, company, ticker, dates, and outline (its parts and items), plus the last 4 history messages, and the question. Returns one of three routes as JSON:
 
    | Route | Meaning | Result |
    |---|---|---|
    | `refuse` | Out of scope, advice, cross-company comparison, abuse, injection | Its message is returned; pipeline stops |
-   | `direct` | Greeting or question about the service | Its message is returned; pipeline stops |
+   | `direct` | Greeting, or a question about the service, what a 10-K is, or a filing's details or sections | Its message is returned; pipeline stops |
    | `rag` | The filings could answer it | Returns `main_query` plus 0–3 `sub_queries` |
 
 3. **Retrieve.** Each query is embedded and fetches its 4 nearest chunks by cosine distance. Results are de-duplicated, anything beyond distance 0.4 is dropped, and the best 4 overall are kept. If none remain, the user is told nothing relevant was found.
 4. **Answer** (`gpt-oss-120b`). Receives the system prompt, the history, and the excerpts labelled by chunk id.
-5. **Cite.** Only retrieved chunks that the answer actually cites are returned as `sources`. Invented labels match nothing.
+5. **Cite.** Only retrieved chunks that the answer actually cites are returned as `sources`. Any other citation is removed from the answer, and the model's built-in style (`[1†L1-L9]`) is reduced to `[1]`.
 
 Any failure in steps 2–4 is logged and returned as a 502.
 
@@ -107,7 +107,7 @@ Today every question searches all filings. The plan is for the user to choose on
 
 Not built yet. This supports the first-time user experience in [Phase 1D](ROADMAP.md).
 
-Today the gatekeeper sees each filing's name, company, ticker, and dates, so it cannot say what a filing is, link to it, or suggest good questions. The plan is to give it the chosen filing's details, read from `documents.metadata`:
+Today the gatekeeper sees each filing's name, company, ticker, dates, and outline, so it can describe a filing's structure but not summarise it. The plan is to give it the chosen filing's details, read from `documents.metadata`:
 
 | Field | Source | Used for |
 |---|---|---|
