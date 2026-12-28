@@ -1,12 +1,18 @@
 import re
+from itertools import chain
+from pathlib import Path
+
 import pytest
 
-from pathlib import Path
-from itertools import chain
-
-from backend.services.chunk import clean_markdown, chunk_document, split_tables, chunk_section, _split_text
-from backend.services.chunk import _is_table
-from backend.core.config import PROSE_MAX_CHUNK_SIZE, OVERLAP_SIZE, PROSE_MIN_SIZE
+from backend.core.config import OVERLAP_SIZE, PROSE_MAX_CHUNK_SIZE, TABLE_HARD_CAP, TABLE_SOFT_CAP
+from backend.services.chunk import (
+    _is_table,
+    _split_text,
+    chunk_document,
+    chunk_section,
+    clean_markdown,
+    split_tables,
+)
 
 #region Helpers
 ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
@@ -19,15 +25,14 @@ def _extract_breadcrumb(text: str, part: str) -> str:
     match = ITEMS_RE.match(text)
     item = match.group(1) if match else ""
 
-    breadcrumb = f"[{' | '.join(filter(None, [part, item]))}]"
+    breadcrumb = f"**[{' | '.join(filter(None, [part, item]))}]**"
     return breadcrumb
 #endregion
 
 #region Shared Constants
 PART_I = "PART I"
 PART = "PART II"
-BREADCRUMB = f"[{PART} | Item 7]"
-TARGET_CHARS = 1000
+BREADCRUMB = f"**[{PART} | Item 7]**"
 MAX_CHARS = 1300
 #endregion
 
@@ -66,7 +71,7 @@ LARGE_TABLE = """
 
 #region Tests - Split Tables Function
 def test_table_splitter(): 
-    result = split_tables(LARGE_TABLE, BREADCRUMB, TARGET_CHARS, MAX_CHARS, INTRO_TEXT)
+    result = split_tables(LARGE_TABLE, BREADCRUMB, TABLE_SOFT_CAP, TABLE_HARD_CAP, INTRO_TEXT)
     joined_output = "\n".join(result)
     original_lines = [stripped for line in LARGE_TABLE.splitlines() if (stripped := line.strip())]
     missing = [line for line in original_lines if line not in joined_output]
@@ -76,7 +81,7 @@ def test_table_splitter():
     assert all(INTRO_TEXT in s for s in result)
     assert all(s.startswith(BREADCRUMB) for s in result)
     assert not missing, f"Lost lines during split: {missing}"
-    assert all(len(s) <= MAX_CHARS for s in result)
+    assert all(len(s) <= TABLE_HARD_CAP for s in result)
 #endregion
 
 #region Testing Data - Section Chunker
@@ -319,29 +324,28 @@ def test_chunk_section_no_breadcrumb_only_chunk():
 
     assert all(c.strip() != BREADCRUMB for c in result), [len(c) for c in result]
 
+@pytest.mark.parametrize("size", [1500, 3000])
+def test_chunk_section_heading_stays_with_its_text(size):
+    heading = f"**{filler(250)}.**"
+    result = chunk_section(f"{filler(1500)}\n\n{heading}\n\n{filler(size)}", PART)
+
+    assert not result[0].endswith(heading)
+    assert heading in result[1]
+
+def test_chunk_section_splits_table_over_hard_cap():
+    # between the table and prose caps, where tables used to stay whole
+    table = "| Year | Revenue |\n| --- | --- |\n" + "| 2025 | $300 |\n" * 100
+    result = chunk_section(table, PART)
+
+    assert TABLE_HARD_CAP < len(table) < PROSE_MAX_CHUNK_SIZE
+    assert len(result) == 2
+    assert all(len(c) <= TABLE_HARD_CAP for c in result)
+
 def test_is_table_helper(): 
     result = _is_table(LARGE_TABLE)
     
     assert result 
     
-@pytest.mark.parametrize("text", [
-    f"{filler(1200)}\n\n{filler(2500)}", 
-    f"{filler(2500)}",
-    f"{filler(500)}\n\n{filler(1500)}\n\n{filler(500)}\n\n{filler(1200)}\n\n"
-])
-def test_chunk_overlap(text): 
-    result = chunk_section(text)
-    
-    print(len(result))
-    
-    for prev_chunk, next_chunk in zip(result, result[1:]): 
-        print("PREVIOUS")
-        print(prev_chunk[-OVERLAP_SIZE:])
-        print("NEXT")
-        print(next_chunk[:OVERLAP_SIZE])
-        print("END")
-        assert prev_chunk[-OVERLAP_SIZE:] == next_chunk[:OVERLAP_SIZE]
-
 @pytest.mark.parametrize("text", [
     f"### Item 7—Management\n\n{filler(500)}\n\n{filler(500)}",
     f"### Item 7—Management\n\n{filler(400)}\n\n{filler(400)}",

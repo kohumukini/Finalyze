@@ -103,3 +103,37 @@ def test_load_documents_valid(argv, expected, monkeypatch, tmp_path):
     assert len(records) == 2
     assert expected["filename"] == records["filename"]
     assert expected["metadata"].items() <= records["metadata"].items()
+
+class _FakeSession:
+    def __init__(self, existing=None):
+        self.document = existing
+
+    def execute(self, statement):
+        return self
+
+    def scalar_one_or_none(self):
+        return self.document
+
+    def add(self, document):
+        self.document = document
+
+    def commit(self):
+        pass
+
+@pytest.mark.parametrize("existing", [
+    None,
+    ingest.Documents(document_name="COST.md", content="old", metadata_={"fingerprint": "old", "ticker": "COST"}),
+], ids=["new", "changed"])
+def test_ingest_stores_document_name_in_metadata(existing, monkeypatch):
+    monkeypatch.setattr(ingest, "load_documents", lambda: [{"filename": "COST.md", "text": "# PART I\n\nSome text."}])
+    monkeypatch.setattr(ingest, "embed_chunks", lambda chunks: [[0.0]] * len(chunks))
+    had_ticker = existing is not None
+    db = _FakeSession(existing)
+
+    count = ingest.ingest_documents(db)
+
+    metadata = db.document.metadata_
+    assert count == len(db.document.chunks) == 1
+    assert metadata["document_name"] == "COST.md"
+    assert metadata["fingerprint"] != "old"
+    assert ("ticker" in metadata) == had_ticker  # existing metadata is kept
