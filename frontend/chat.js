@@ -19,6 +19,40 @@ function createBubble(text, type) {
   chatConversation.scrollTop = chatConversation.scrollHeight;
 }
 
+// Shown beside the "Chat" heading. Kept out of conversationHistory, so the models never see it.
+async function showLoadedFilings() {
+  const container = document.getElementById('loaded-filings');
+  const addLine = (text) => {
+    const line = document.createElement('p');
+    line.textContent = text;
+    container.appendChild(line);
+    return line;
+  };
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/docs`);
+    if (!response.ok) throw new Error(`GET /docs returned ${response.status}`);
+
+    for (const filing of await response.json()) {
+      if (!filing.filing_url) {
+        addLine(`Loaded ${filing.document_name}`);
+        continue;
+      }
+      const link = document.createElement('a');
+      link.href = filing.filing_url;
+      link.textContent = 'View on SEC';
+      link.target = '_blank';
+      link.rel = 'noreferrer';
+      addLine(`Loaded ${filing.ticker} 10-K Report: `).appendChild(link);
+    }
+  } catch (error) {
+    console.error(error);
+    addLine('Could not load the filing link.');
+  }
+}
+
+showLoadedFilings();
+
 chatForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
@@ -58,7 +92,7 @@ chatForm.addEventListener('submit', async (event) => {
       const data = await response.json();
       conversationHistory.push({
         role: 'user', 
-        content: 'message'
+        content: message
       }, {
         role: 'assistant', 
         content: data.response.slice(0, 4000)

@@ -22,7 +22,7 @@ Conventions
 - The main chatbot receives its retrieved excerpts in the final user message, fenced with the label
   "context" (services/response_generator.py -> _format_context), never in the system prompt.
 - The gatekeeper receives earlier turns as ordinary chat messages, then a final user message holding
-  <catalog> (document names from our own DB, so not fenced) and the text to classify, fenced with the
+  <catalog> (one JSON object per filing, from our own DB, so not fenced) and the text to classify, fenced with the
   label "user_message" (services/llm.py -> gatekeeper). Fence the catalog too once it holds
   LLM-written summaries or user uploads.
 - Prompts are plain strings, not templates. Never call str.format on them: they contain literal braces.

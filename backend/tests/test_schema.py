@@ -118,7 +118,7 @@ def test_message_content_is_capped():
 # --- HTTP out (Source built from a Chunks row) ---
 
 def test_source_maps_chunk_columns():
-    row = SimpleNamespace(chunk_id=27, document_name="catan.txt", section=None, content="Roll two dice.")
+    row = SimpleNamespace(chunk_id=27, document=SimpleNamespace(document_name="catan.txt"), section=None, content="Roll two dice.")
     source = Source.model_validate(row)
     assert (source.id, source.excerpt) == (27, "Roll two dice.")
     assert source.model_dump() == {"id": 27, "document_name": "catan.txt", "section": None, "excerpt": "Roll two dice."}

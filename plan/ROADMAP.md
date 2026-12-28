@@ -25,7 +25,7 @@ The current branch cannot ingest or retrieve. Details are in [CURRENT.md](CURREN
 - [ ] Make `ingest.py` importable
 - [x] Give the dev container a Postgres image that includes pgvector (takes effect on rebuild)
 - [ ] Get the test suite passing, with tests aimed at the current chunker
-- [ ] Send the user's real message in chat history
+- [x] Send the user's real message in chat history
 
 ### 1B. One-command ingestion
 
@@ -40,7 +40,7 @@ The current branch cannot ingest or retrieve. Details are in [CURRENT.md](CURREN
 
 The user picks a filing, and everything after that is limited to it ([design](ARCHITECTURE.md#planned-one-filing-per-conversation)).
 
-- [ ] Make `GET /docs` list the stored filings by name, without their full text
+- [x] Make `GET /docs` list the stored filings by name, without their full text
 - [ ] Add an endpoint for a single filing's metadata
 - [ ] Replace `POST /chat/model` with a chat endpoint for one filing, and return 404 for an unknown one
 - [ ] Search only that filing's chunks
@@ -115,8 +115,6 @@ Start only once the static frontend meets the basic requirements in 1D. Until th
 | What do the endpoints look like? | 1C | `GET /docs`, `GET /docs/{document_id}`, and `POST /chat/{document_id}` |
 | Where does the 10-K definition live? | 1D | One shared text, not a copy per document, because it is the same for every 10-K |
 | How does a link reach the user? | 1D | The backend adds it from metadata. A model that retypes a URL can get it wrong |
-| Which link: the filing's index page or the report itself? | 1B | The report. In edgartools, `.url` is the index page and `.filing_url` is the report |
-| Is a `documents.txt` file needed? | 1B | Not for names, which `documents` already holds. It could be useful as the list of filings to ingest |
 | Server-side chat history | Unscheduled | Would replace the temporary client-side approach |
 
 ## Deferred

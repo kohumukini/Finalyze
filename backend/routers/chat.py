@@ -8,7 +8,7 @@ from ..core.database import get_db_session
 from ..core.logger import get_logger
 from ..core.schema import ChatRequest, ChatResponse
 from ..services.response_generator import cited_sources, generate_response
-from ..services.search import retrieve_sources, list_document_names
+from ..services.search import retrieve_sources, list_catalog
 from ..services.llm import gatekeeper
 
 logger = get_logger(__name__)
@@ -27,7 +27,7 @@ def chat(request: Request, payload: ChatRequest, db: Session = Depends(get_db_se
 
     # No role filtering needed: Message.role is Literal['user','assistant'], so a forged "system" turn gets a 422
     try:
-        decision = gatekeeper(user_message, payload.previous_conversation, list_document_names(db))
+        decision = gatekeeper(user_message, payload.previous_conversation, list_catalog(db))
         if decision.route != "rag": 
             return ChatResponse(response=decision.message, route=decision.route)
         

@@ -120,14 +120,26 @@ class _FakeSession:
     def commit(self):
         pass
 
+FILING = {
+    "filename": "COST.md",
+    "text": "# PART I\n\nSome text.",
+    "metadata": {
+        "company": "Costco",
+        "ticker": "COST",
+        "period_of_report": "2026-08-30",
+        "filing_date": "2026-10-07",
+        "filing_url": "https://www.sec.gov/cost.htm",
+    },
+}
+
 @pytest.mark.parametrize("existing", [
     None,
-    ingest.Documents(document_name="COST.md", content="old", metadata_={"fingerprint": "old", "ticker": "COST"}),
+    ingest.Documents(document_name="COST.md", content="old", metadata_={"fingerprint": "old", "summary": "kept"}),
 ], ids=["new", "changed"])
 def test_ingest_stores_document_name_in_metadata(existing, monkeypatch):
-    monkeypatch.setattr(ingest, "load_documents", lambda: [{"filename": "COST.md", "text": "# PART I\n\nSome text."}])
+    monkeypatch.setattr(ingest, "load_documents", lambda: [FILING])
     monkeypatch.setattr(ingest, "embed_chunks", lambda chunks: [[0.0]] * len(chunks))
-    had_ticker = existing is not None
+    had_summary = existing is not None
     db = _FakeSession(existing)
 
     count = ingest.ingest_documents(db)
@@ -136,4 +148,26 @@ def test_ingest_stores_document_name_in_metadata(existing, monkeypatch):
     assert count == len(db.document.chunks) == 1
     assert metadata["document_name"] == "COST.md"
     assert metadata["fingerprint"] != "old"
-    assert ("ticker" in metadata) == had_ticker  # existing metadata is kept
+    assert FILING["metadata"].items() <= metadata.items()
+    assert ("summary" in metadata) == had_summary  # existing metadata is kept
+
+def test_ingest_unchanged_refreshes_metadata_without_embedding(monkeypatch):
+    monkeypatch.setattr(ingest, "load_documents", lambda: [FILING])
+    monkeypatch.setattr(ingest, "embed_chunks", lambda chunks: [[0.0]] * len(chunks))
+    db = _FakeSession()
+    ingest.ingest_documents(db)
+    chunks = list(db.document.chunks)
+    # Like a row stored before the filing details were
+    db.document.metadata_ = {"fingerprint": db.document.metadata_["fingerprint"]}
+
+    def fail(_):
+        raise AssertionError("embedded an unchanged filing")
+    monkeypatch.setattr(ingest, "embed_chunks", fail)
+
+    assert ingest.ingest_documents(db) == 0
+    assert db.document.chunks == chunks
+    assert FILING["metadata"].items() <= db.document.metadata_.items()
+
+def test_docs_have_valid_filing_details():
+    for document in ingest.load_documents():
+        ingest.DocumentMetadata(**document["metadata"], document_name=document["filename"], fingerprint="0" * 64)

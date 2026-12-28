@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from types import SimpleNamespace
 
-from backend.core.schema import RAG, Direct, Message, Refuse
+from backend.core.schema import RAG, CatalogEntry, Direct, Message, Refuse
 from backend.services import llm
 
 class FakeGroq: 
@@ -34,10 +34,10 @@ def fake_groq(monkeypatch):
     
     return install
 
-CATALOG = ["catan.txt", "clue.txt"]
+CATALOG = [CatalogEntry(document_name="catan.txt", ticker="CTN"), CatalogEntry(document_name="clue.txt")]
 
 
-def _ask(query: str = "how do I set up catan?", history: list[Message] | None = None, catalog: list[str] = CATALOG):
+def _ask(query: str = "how do I set up catan?", history: list[Message] | None = None, catalog: list[CatalogEntry] = CATALOG):
     return llm.gatekeeper(query, history=history or [], catalog=catalog)
 
 
@@ -94,7 +94,7 @@ def test_user_turn_has_catalog_and_fenced_query(fake_groq):
 
     user_turn = fake.calls[0]["messages"][-1]
     assert user_turn["role"] == "user"
-    assert "- catan.txt\n- clue.txt" in user_turn["content"]
+    assert '{"document_name":"catan.txt","ticker":"CTN"}\n{"document_name":"clue.txt"}' in user_turn["content"]
 
     nonce = re.search(r'<start_user_message id="([^"]+)" />', user_turn["content"]).group(1)
     assert user_turn["content"].endswith(f'what about clue?\n<end_user_message id="{nonce}" />')

@@ -30,7 +30,7 @@ The RAG pipeline is written by hand on purpose. There is no LangChain or LlamaIn
 | `backend/services/ingest.py` | Ingestion command: fetch, clean, chunk, embed, store |
 | `backend/services/chunk.py` | Markdown cleaner and chunker |
 | `backend/services/embed.py` | Gemini embeddings, for both chunks and queries |
-| `backend/services/search.py` | Vector search and the document-name catalog |
+| `backend/services/search.py` | Vector search and the catalog of filing details for the gatekeeper |
 | `backend/services/llm.py` | Groq client, gatekeeper call, answer call |
 | `backend/services/response_generator.py` | Builds the answer prompt, extracts citations |
 | `backend/services/prompts.py` | Every prompt in the system |
@@ -41,7 +41,7 @@ The RAG pipeline is written by hand on purpose. There is no LangChain or LlamaIn
 ## Query path
 
 1. **Validate.** `ChatRequest` limits the message to 1,000 characters and history to 10 messages. Only `user` and `assistant` roles are accepted, so a forged `system` message gets a 422.
-2. **Gatekeeper** (`gpt-oss-20b`). Sees the document names, the last 4 history messages, and the question. Returns one of three routes as JSON:
+2. **Gatekeeper** (`gpt-oss-20b`). Sees each filing's name, company, ticker, fiscal year end, and filing date, plus the last 4 history messages, and the question. Returns one of three routes as JSON:
 
    | Route | Meaning | Result |
    |---|---|---|
@@ -59,12 +59,12 @@ Any failure in steps 2–4 is logged and returned as a 502.
 
 This is the intended flow. The stages exist, but the command connecting them is unfinished ([CURRENT.md](CURRENT.md)).
 
-1. **Fetch** one 10-K as markdown from edgartools, by `--year` and `--ticker`.
+1. **Fetch** one 10-K as markdown from edgartools, by `--year` (the calendar year it was filed) and `--ticker`.
 2. **Clean** (`clean_markdown`): remove footers, images, and table-of-contents links; repair bullets, false headings, and split sentences.
 3. **Chunk** (`chunk_document`): split by PART, then by Item and block.
    - Each chunk starts with a breadcrumb such as `[PART II | Item 7]`.
    - Prose is capped at 2,000 characters, with roughly 100 characters of overlap when a block must be split.
-   - Tables target 1,000 characters and split between rows. Each piece repeats the header row and any intro text.
+   - Tables over 1,300 characters split between rows into pieces of about 1,000. Each piece repeats the header row and any intro text.
    - Only the first three PARTs are kept, so Part IV is dropped. A filing with no `# PART` heading produces no chunks, which ingestion treats as an error.
 4. **Embed** in batches of 32, pausing 21 seconds between batches to respect Gemini limits.
 5. **Store** the document and its chunks. A SHA-256 fingerprint of the chunks, embedding model, and dimensions lets an unchanged document be skipped.
@@ -107,7 +107,7 @@ Today every question searches all filings. The plan is for the user to choose on
 
 Not built yet. This supports the first-time user experience in [Phase 1D](ROADMAP.md).
 
-Today the gatekeeper sees only document names, so it cannot say what a filing is, link to it, or suggest good questions. The plan is to give it the chosen filing's details, read from `documents.metadata`:
+Today the gatekeeper sees each filing's name, company, ticker, and dates, so it cannot say what a filing is, link to it, or suggest good questions. The plan is to give it the chosen filing's details, read from `documents.metadata`:
 
 | Field | Source | Used for |
 |---|---|---|
@@ -142,7 +142,7 @@ What has to change with it:
 | Endpoint | Purpose | Rate limited |
 |---|---|---|
 | `POST /chat/model` | Ask a question | Yes, 5/minute per IP by default |
-| `GET /docs` | List documents, including their full text | No |
+| `GET /docs` | List filings with their ticker and SEC link, shown beside the chat heading | No |
 | `GET /health` | Liveness only; does not check the database | No |
 | `GET /` | Static frontend, unless `SERVE_FRONTEND` is off | No |
 

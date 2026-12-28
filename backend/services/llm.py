@@ -5,7 +5,7 @@ from typing import Literal
 from .prompts import GATEKEEPER_SYSTEM_PROMPT
 from ..core.config import DEFAULT_TEMPERATURE, GROQ_API_KEY, GROQ_GATEKEEPER_MODEL, GROQ_MODEL, MAX_TOKENS
 from ..core.logger import get_logger
-from ..core.schema import GatekeeperDecision, Message, gatekeeper_adapter
+from ..core.schema import CatalogEntry, GatekeeperDecision, Message, gatekeeper_adapter
 from ..core.utils.helper import fence
 
 from dataclasses import dataclass
@@ -54,7 +54,7 @@ def _get_groq_client() -> Groq:
 def _format_text(text: str) -> str: 
     return text.replace("【", "[").replace("】", "]")
 
-def generate_response(messages: list[dict]) -> str:
+def generate_response(messages: list[dict[str, str]]) -> str:
     try: 
         client = _get_groq_client()
     except Exception as e: 
@@ -74,7 +74,7 @@ def generate_response(messages: list[dict]) -> str:
 
     return (choice or "").strip()
 
-def gatekeeper(query: str, history: list[Message], catalog: list[str]) -> GatekeeperDecision:
+def gatekeeper(query: str, history: list[Message], catalog: list[CatalogEntry]) -> GatekeeperDecision:
     try: 
         client = _get_groq_client()
     except Exception as e: 
@@ -87,7 +87,7 @@ def gatekeeper(query: str, history: list[Message], catalog: list[str]) -> Gateke
         raise RuntimeError("Gatekeeper catalog is empty; ingest documents first")
 
     # The catalog comes from our own DB, so only the user's text is fenced
-    catalog_text = "\n".join(f"- {name}" for name in catalog)
+    catalog_text = "\n".join(entry.model_dump_json(exclude_none=True) for entry in catalog)
     response = client.chat.completions.create(
         model=GATEKEEPER.model,
         messages=[

@@ -24,7 +24,8 @@ EMBEDDING_DIMENSIONS = 768
 
 # RAG Configurations
 PROSE_MAX_CHUNK_SIZE = 2000
-TABLE_MAX_CHUNK_SIZE = 1000
+TABLE_SOFT_CAP = 1000  # start a new piece past this...
+TABLE_HARD_CAP = 1300  # ...unless the rest of the table fits within this
 PROSE_MIN_SIZE = 500
 TABLE_MIN_SIZE = 300
 OVERLAP_SIZE = 100

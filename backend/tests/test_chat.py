@@ -33,8 +33,8 @@ def mock_chat(monkeypatch):
             maybe_fail("gatekeeper")
             return decision
 
-        def fake_list_document_names(db):
-            maybe_fail("list_document_names")
+        def fake_list_catalog(db):
+            maybe_fail("list_catalog")
             return CATALOG
 
         def fake_retrieve_sources(query, db, top_k=4):
@@ -48,7 +48,7 @@ def mock_chat(monkeypatch):
             return answer
 
         monkeypatch.setattr(chat, "gatekeeper", fake_gatekeeper)
-        monkeypatch.setattr(chat, "list_document_names", fake_list_document_names)
+        monkeypatch.setattr(chat, "list_catalog", fake_list_catalog)
         monkeypatch.setattr(chat, "retrieve_sources", fake_retrieve_sources)
         monkeypatch.setattr(chat, "generate_response", fake_generate_response)
 

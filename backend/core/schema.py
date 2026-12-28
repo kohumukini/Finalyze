@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Annotated
 
-from pydantic import BaseModel, Field, TypeAdapter, StringConstraints, AfterValidator, ConfigDict
+from pydantic import AliasPath, BaseModel, Field, TypeAdapter, StringConstraints, AfterValidator, ConfigDict, HttpUrl
 
 from .utils.validators import dedupe_strings
 
@@ -24,13 +24,36 @@ UniqueCleanList = Annotated[
     Field(max_length=3)
 ]
 
-# A stored document as returned by the /docs endpoints (list and get by name).
-# TODO - Consider refactoring the metadata structure
+# A stored filing as returned by GET /docs. The full text is left out: it is large and the page does not use it.
+# ticker / filing_url: None for rows stored before ingestion saved filing details.
 class DocumentItem(BaseModel):
     document_id: int
     document_name: str
     timestamp: datetime | None = None
-    content: str
+    ticker: str | None = None
+    filing_url: HttpUrl | None = None
+
+# Contents of documents.metadata (JSONB). Validated by ingestion before it is stored.
+# fingerprint: SHA-256 of the chunks and embedding settings, used to skip unchanged filings.
+# company to filing_url come from the hand-checked .json file beside each filing in docs/.
+# period_of_report: last day of the fiscal year. filing_url: the report itself, not SEC's index page.
+class DocumentMetadata(BaseModel):
+    document_name: str = Field(min_length=1)
+    fingerprint: str = Field(pattern=r"^[0-9a-f]{64}$")
+    company: str = Field(min_length=1)
+    ticker: str = Field(min_length=1)
+    period_of_report: date
+    filing_date: date
+    filing_url: HttpUrl
+
+# What the gatekeeper sees of each stored filing. Fields not listed here, such as the fingerprint
+# and the link, never reach the model. Optional because older rows only have a name.
+class CatalogEntry(BaseModel):
+    document_name: str
+    company: str | None = None
+    ticker: str | None = None
+    period_of_report: date | None = None
+    filing_date: date | None = None
 
 # Stores chat message data. 
 # For storing 1 message earlier for chat history
@@ -57,8 +80,8 @@ class Source(BaseModel):
     # Maps with chunk_id
     id: int = Field(validation_alias="chunk_id")
     
-    # No need for mapping
-    document_name: str
+    # Maps with chunk.document.document_name
+    document_name: str = Field(validation_alias=AliasPath("document", "document_name"))
     section: str | None = None
     
     # Maps with content
