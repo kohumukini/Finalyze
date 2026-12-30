@@ -30,7 +30,7 @@ The current branch cannot ingest or retrieve. Details are in [CURRENT.md](CURREN
 ### 1B. One-command ingestion
 
 - [ ] Finish `python -m backend.services.ingest --year 2026 --ticker COST`
-- [ ] Store filing metadata from the filing that was requested: title, company, ticker, CIK, dates, accession number, link
+- [ ] Store filing metadata from the filing that was requested: title, company, ticker, CIK, dates, accession number, link (`.filing_url`, the report itself)
 - [ ] Before embedding, have Gemini read the filing and write a plain-language summary and a few starter questions. Store them as fixed metadata
 - [ ] Check each filing and its metadata by hand before it goes into the production database, so everything stored there is safe to show
 - [ ] Skip unchanged filings; replace changed ones without leaving partial data
@@ -60,7 +60,7 @@ In the current static frontend:
 - [ ] Replace the placeholder landing page with a line on what Finalyze does and the list of available filings
 - [ ] Let the user pick a filing, then have the landing page query box open that filing's chat with their question
 - [ ] Clear the conversation when the user switches filings
-- [ ] Show starter questions as buttons, before the user types anything
+- [ ] Show a random few of the filing's 5-10 checked starter questions as buttons, until the user's first message
 - [ ] Improve colours and contrast so the interface is easy to read
 - [ ] Give buttons and inputs clear hover, focus, loading, and error states
 - [ ] Remove or connect controls that do nothing, such as "Settings"

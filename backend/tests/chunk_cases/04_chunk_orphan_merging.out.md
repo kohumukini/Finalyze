@@ -2,4 +2,6 @@ The Company evaluates long-lived assets for impairment on an annual basis, when 
 
 The Company leases land, buildings, and/or equipment at warehouses and certain other office and distribution facilities. Leases generally contain one or more of the following options, which the Company can exercise at the end of the initial term: (a) renew the lease for a defined number of years at the then-fair market rental rate or rate stipulated in the lease agreement; (b) purchase the property at the then-fair market value or purchase price stated in the agreement; (c) a right of first refusal in the event of a third-party offer; or (d) a right of first offer if the landlord intends to sell.
 
+=== CHUNK BREAK ===
+
 Some leases include free-rent periods and step-rent provisions, which are recognized on a straight-line basis over the original term of the lease and any extension options that the Company is reasonably certain to exercise from the date the Company has control of the property.

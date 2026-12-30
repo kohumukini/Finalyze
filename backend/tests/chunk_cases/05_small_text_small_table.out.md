@@ -2,6 +2,8 @@ Our common stock is traded on the NASDAQ Global Select Market under the symbol â
 
 Payment of dividends is subject to declaration by the Board of Directors. Factors considered in determining dividends include our profitability and expected capital needs. Subject to these qualifications, we presently expect to continue to pay dividends on a quarterly basis.
 
+=== CHUNK BREAK ===
+
 **Issuer Purchases of Equity Securities**
 
 The following table sets forth information on our common stock repurchase activity for the fourth quarter of 2024 (dollars in millions, except per share data):

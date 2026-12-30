@@ -97,10 +97,15 @@ def _is_heading(block: str) -> bool:
     """A single line that titles the text after it: markdown, fully bold, or a short plain title."""
     if "\n" in block:
         return False
-    # bold risk-factor headings are whole sentences, so only plain titles get a length limit
+    
     if block.startswith("#") or (block.startswith("**") and block.endswith("**") and block.count("**") == 2):
         return True
-    return len(block) <= 100 and block[:1].isupper() and block[-1] not in ".!?:;,|" and not re.search(r"\d", block)
+    return (
+        len(block) <= 100
+        and block[:1].isupper()
+        and block[-1] not in ".!?:;,|"
+        and (not re.search(r"\d", block) or bool(NOTE_TITLE.match(block)))
+    )
 
 def _pop_headings(buffer: str) -> tuple[str, str]:
     """Split the trailing headings off a buffer, returning (rest, headings)."""
@@ -109,6 +114,25 @@ def _pop_headings(buffer: str) -> tuple[str, str]:
     while i and _is_heading(parts[i - 1]):
         i -= 1
     return "\n\n".join(parts[:i]), "\n\n".join(parts[i:])
+
+def _pop_table_intro(buffer: str) -> tuple[str, str]:
+    """Split off what introduces a table: its titles, then a lead-in ("...as follows:") or unit line."""
+    rest, _, last = buffer.rpartition("\n\n")
+    lead_in = last if last.endswith(":") or UNIT_LINE.fullmatch(last) else ""
+    rest, headings = _pop_headings(rest if lead_in else buffer)
+    return rest, "\n\n".join(filter(None, (headings, lead_in)))
+
+def _is_table_footer(block: str) -> bool:
+    """A numbered footnote, or a short line, directly after a table."""
+    if FOOTNOTE.match(block):
+        return True
+    return (
+        len(block) <= 200
+        and not block.endswith(":")
+        and not block.startswith("<u>")
+        and not _is_heading(block)
+        and not ITALIC_TITLE.fullmatch(block)
+    )
 #endregion
 
 def _backtrack_to_word_boundary(text, start, min_start):
@@ -118,6 +142,10 @@ def _backtrack_to_word_boundary(text, start, min_start):
 
 SECTION_PART = re.compile(r"(?m)(?=^#\s*PART\s+[IVX]+\b)")
 PART_EXTRACT = re.compile(r"(?m)^#\s*(PART\s+[IVX]+)\b")
+UNIT_LINE = re.compile(r"\([^\n]{1,100}\)") # "(In millions)", between a title and its table
+FOOTNOTE = re.compile(r"\(\d{1,2}\)")
+ITALIC_TITLE = re.compile(r"\*[^*\n]*[^*\n.]\*") # an italic footer is a sentence, so it ends in a period
+NOTE_TITLE = re.compile(r"Note \d+\s*[—–-]")
 ITEMS_RE = re.compile(r"^#{1,6} (Item\s+\d+[A-C]?)\b")
 
 def split_tables(text, breadcrumb, soft_cap, hard_cap, intro_txt=""):
@@ -166,6 +194,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
     
     current_item = ""
     buffer = ""
+    after_table = False
     breadcrumb = f"**[{current_part}]**" if current_part else ""
     
     for block in blocks: 
@@ -192,11 +221,7 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
         budget = PROSE_MAX_CHUNK_SIZE - len(breadcrumb) - 2
         
         if is_table: 
-            # a trailing "...as follows:" block moves into the table prefix instead of staying in the prose chunk
-            rest, _, last = buffer.rpartition("\n\n")
-            intro_txt = last if last.endswith((":", "**")) else ""
-            if not intro_txt:
-                rest = buffer
+            rest, intro_txt = _pop_table_intro(buffer)
             if rest: 
                 chunks.append(_flush(rest, breadcrumb))
             buffer = ""
@@ -206,7 +231,14 @@ def chunk_section(text: str, current_part: str = "") -> list[str]:
                 block, breadcrumb, TABLE_SOFT_CAP - label_len, TABLE_HARD_CAP - label_len, intro_txt
             )
             chunks.extend(table_chunks)
+            after_table = True
             continue
+        
+        # footers stay with the table above them, as long as they fit
+        if after_table and _is_table_footer(block) and len(chunks[-1]) + len(block) + 2 <= TABLE_HARD_CAP:
+            chunks[-1] += f"\n\n{block}"
+            continue
+        after_table = False
         
         # a heading must not end a prose chunk, so it moves on with the block it introduces
         if buffer and len(buffer) + len(block) + 2 > budget: 

@@ -64,7 +64,7 @@ This is the intended flow. The stages exist, but the command connecting them is 
 3. **Chunk** (`chunk_document`): split by PART, then by Item and block.
    - Each chunk starts with a breadcrumb such as `[PART II | Item 7]`.
    - Prose is capped at 2,000 characters, with roughly 100 characters of overlap when a block must be split.
-   - Tables over 1,300 characters split between rows into pieces of about 1,000. Each piece repeats the header row and any intro text.
+   - Tables over 1,300 characters split between rows into pieces of about 1,000. Each piece repeats the header row, the titles above the table, and any lead-in. Footnotes and short lines below it join the last piece if they fit.
    - Only the first three PARTs are kept, so Part IV is dropped. A filing with no `# PART` heading produces no chunks, which ingestion treats as an error.
 4. **Embed** in batches of 32, pausing 21 seconds between batches to respect Gemini limits.
 5. **Store** the document and its chunks. A SHA-256 fingerprint of the chunks, embedding model, and dimensions lets an unchanged document be skipped.

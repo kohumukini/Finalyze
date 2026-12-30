@@ -341,6 +341,34 @@ def test_chunk_section_splits_table_over_hard_cap():
     assert len(result) == 2
     assert all(len(c) <= TABLE_HARD_CAP for c in result)
 
+SMALL = "| Year | Revenue |\n| --- | --- |\n| 2025 | $300 |"
+
+@pytest.mark.parametrize("intro", [
+    "**COMPANY**\n\n**STATEMENTS OF INCOME**\n\n(In millions)",
+    "**Share Repurchases**\n\nRepurchases were as follows:",
+    "Note 8—Taxes\n\nIncome was as follows:",
+])
+def test_table_keeps_its_titles(intro):
+    prose = "Some earlier paragraph."
+    result = chunk_section(f"{prose}\n\n{intro}\n\n{SMALL}")
+
+    assert result == [prose, f"{intro}\n\n{SMALL}"]
+
+@pytest.mark.parametrize("block, attached", [
+    ("(1) Includes services.", True),
+    ("The accompanying notes are an integral part of these statements.", True),
+    ("*Past performance is not indicative of future results.*", True),
+    ("*Research and Development*", False),              # titles the text after it
+    ("**Gross Margin**", False),
+    ("Debt was as follows:", False),
+    (filler(300), False),                              # an ordinary paragraph
+    (f"(1) {filler(TABLE_HARD_CAP)}", False),          # would not fit
+])
+def test_table_footer(block, attached):
+    result = chunk_section(f"{SMALL}\n\n{block}")
+
+    assert result == ([f"{SMALL}\n\n{block}"] if attached else [SMALL, block])
+
 def test_is_table_helper(): 
     result = _is_table(LARGE_TABLE)
     

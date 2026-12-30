@@ -17,7 +17,7 @@ A full-stack RAG application built to ingest and parse financial documents.
 
 Read `plan/CURRENT.md` before starting work. Read the others when the task touches them.
 
-- `plan/CURRENT.md`: focus, blockers, and test status. Update it when any of these change
+- `plan/CURRENT.md`: focus, warnings, and known failing tests. Keep it to one screen: when something changes, replace or delete text instead of adding to it. Don't add tasks the user hasn't asked for
 - `plan/ROADMAP.md`: phases, "done when" checks, and open decisions
 - `plan/ARCHITECTURE.md`: how the system works, and the rules to preserve
 - `plan/TECH-STACK.md`: tools, versions, environment variables, and commands

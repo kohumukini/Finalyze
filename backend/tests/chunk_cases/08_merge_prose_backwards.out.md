@@ -2,6 +2,8 @@ Total gross margin percentage decreased 65 basis points compared to 2021. Exclud
 
 The gross margin in core merchandise categories, when expressed as a percentage of core merchandise sales (rather than total net sales), decreased 27 basis points. The decrease was across all categories, most significantly in fresh foods. This measure eliminates the impact of changes in sales penetration and gross margins from our warehouse ancillary and other businesses.
 
+=== CHUNK BREAK ===
+
 Gross margin on a segment basis, when expressed as a percentage of the segment's own sales and excluding the impact of changes in gasoline prices on net sales (segment gross margin percentage), decreased across all segments. All segments were negatively impacted due to decreases in core merchandise categories, partially offset by increases in warehouse ancillary and other businesses. Gross margin in our U.S. segment was also negatively impacted by the LIFO charge. Our Other International segment was negatively impacted by increased 2% rewards. All segments benefited from the ceasing of incremental wages related to COVID-19.
 
 === CHUNK BREAK ===
